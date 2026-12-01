@@ -170,8 +170,8 @@ holds to Mach × forebody angle ≈ 0.2 and Mach × t/c ≈ 0.5: for a slender s
 
 ## Flight condition
 
-**Mach** and **Altitude** pair item by item into flight points (US Standard Atmosphere 1976 via `ambiance`); every
-point runs at each **Angle of Attack** and **Sideslip** (alpha fastest). The reference travels with the conditions.
+Every **Mach** runs at every **Altitude** (US Standard Atmosphere 1976 via `ambiance`), and every such flight point
+at each **Angle of Attack** and **Sideslip** (alpha fastest, then beta, altitude, Mach). The reference travels with the conditions.
 VSPAERO, Newtonian, Tangent Wedge and the Viscous Correction also have **Mach Min** and **Mach Max**.
 
 ## Body lift and RASAero II

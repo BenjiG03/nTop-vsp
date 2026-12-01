@@ -1,4 +1,4 @@
-"""Flight conditions from Mach number and altitude, driven from nTop.
+"""Flight conditions on the grid of Mach numbers and altitudes, driven from nTop.
 
     python -m vsp_ntop.run_flight SETTINGS_FILE
 """
@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .common import DriverError, Log, Settings, main_wrapper, write_csv, write_table
-from .flight import CONDITION_COLUMNS, FEET, INVISCID_COLUMNS, POINT_COLUMNS, REFERENCE_COLUMNS, distinct, same
+from .flight import CONDITION_COLUMNS, FEET, INVISCID_COLUMNS, POINT_COLUMNS, REFERENCE_COLUMNS, distinct
 
 ALTITUDE_RANGE = (-5004.0, 81020.0)  # ambiance's range, metres
 
@@ -34,13 +34,11 @@ def main(settings_path):
     log = Log(os.path.join(work, case + ".ntvsp.log"))
     machs, alts = s.reals("mach"), s.reals("altitude")
     alphas, betas = s.reals("alpha"), s.reals("beta")
-    if not machs:
-        raise DriverError("no Mach numbers")
-    if len(alts) == 1:
-        alts = alts * len(machs)
-    if len(alts) != len(machs):
-        raise DriverError(f"{len(machs)} Mach numbers but {len(alts)} altitudes: give one altitude per Mach number (each "
-                          "pair is a flight point), or one altitude for all")
+    if not machs or not alts:
+        raise DriverError("give at least one Mach number and one altitude")
+    for name, values in (("Mach number", machs), ("altitude", alts)):
+        if len(distinct(values)) < len(values):
+            raise DriverError(f"an {name} is given twice: every Mach number is flown at every altitude")
     if any(m <= 0.0 for m in machs):
         raise DriverError("Mach numbers must be above 0 (the speed and Reynolds number come from them)")
     lo, hi = ALTITUDE_RANGE
@@ -53,16 +51,12 @@ def main(settings_path):
     point_ref = (s.real("xref"), s.real("yref"), s.real("zref"))
     ref = [sref, bref, cref, *point_ref]
 
-    points = []
-    for k, (m, h, atm) in enumerate(zip(machs, alts, atmosphere(alts)), start=1):
+    points, atms = [], atmosphere(alts)  # Mach x altitude, altitude fastest
+    for k, (m, (h, atm)) in enumerate(((m, ha) for m in machs for ha in zip(alts, atms)), start=1):
         v = m * atm["Speed_of_Sound"]
         rpm = atm["Density"] * v / atm["Dynamic_Viscosity"]
         points.append(dict(Point=k, Mach=m, Altitude=h, Altitude_ft=h / FEET, Velocity=v,
                            Dynamic_Pressure=0.5 * atm["Density"] * v * v, Re_per_m=rpm, Re_cref=rpm * cref, **atm))
-    dup = [(a, b) for i, a in enumerate(points) for b in points[i + 1:]
-           if same(a["Mach"], b["Mach"]) and same(a["Altitude"], b["Altitude"])]
-    if dup:
-        raise DriverError(f"flight point Mach {dup[0][0]['Mach']:g} at {dup[0][0]['Altitude']:g} m is given twice")
     write_csv(os.path.join(work, case + ".ntvsp.points.csv"), POINT_COLUMNS,
               [[p[c] for c in POINT_COLUMNS] for p in points])
 
@@ -74,16 +68,15 @@ def main(settings_path):
     for c, v in zip(REFERENCE_COLUMNS, ref):
         pt[c] = v
     write_table(os.path.join(work, case + ".ntvsp.flight.csv"), pt[list(CONDITION_COLUMNS)])
-    # distinct (Mach, AoA, Beta), first appearance; Mach numbers within ``same`` of one another are one
-    unique = distinct(machs)
-    mach_key = np.repeat([next(i for i, u in enumerate(unique) if same(u, m)) for m in machs], len(betas) * len(alphas))
-    inviscid = pt[~pd.DataFrame({"m": mach_key, "a": pt["AoA"], "b": pt["Beta"]}).duplicated().to_numpy()]
+    # distinct (Mach, AoA, Beta): the first altitude's conditions
+    inviscid = pt[(pt["Point"] - 1) % len(alts) == 0].drop_duplicates(["Mach", "AoA", "Beta"])
     write_table(os.path.join(work, case + ".ntvsp.inviscid.csv"), inviscid[list(INVISCID_COLUMNS)])
     for p in points:
         log(f"point {p['Point']}: Mach {p['Mach']:g} at {p['Altitude']:g} m ({p['Altitude_ft']:.0f} ft): "
             f"T {p['Temperature']:.2f} K, p {p['Pressure']:.1f} Pa, rho {p['Density']:.5g} kg/m^3, "
             f"V {p['Velocity']:.2f} m/s, q {p['Dynamic_Pressure']:.1f} Pa, Re/m {p['Re_per_m']:.4g}")
-    log(f"{len(pt)} conditions ({len(points)} points x {len(betas)} sideslips x {len(alphas)} angles of attack); "
+    log(f"{len(pt)} conditions ({len(machs)} Mach x {len(alts)} altitudes x {len(betas)} sideslips x {len(alphas)} "
+        f"angles of attack); "
         f"Sref {sref:g} m^2, bref {bref:g} m, cref {cref:g} m, moments about ({point_ref[0]:g}, {point_ref[1]:g}, "
         f"{point_ref[2]:g}) m")
     log("done")

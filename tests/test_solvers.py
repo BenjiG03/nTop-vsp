@@ -176,32 +176,46 @@ def settings(path, lines):
     return path
 
 
-def test_flight_conditions_and_distinct_inviscid_ones(tmp_path):
-    work = str(tmp_path)
-    machs, alts = (2.0, 0.8, 2.0, 5.0, 0.8), (0.0, 1000.0, 9000.0, 500.0, 0.0)
-    run_flight.main(settings(os.path.join(work, "f.txt"), [
+def flight_settings(path, machs, alts):
+    work = os.path.dirname(path)
+    return settings(path, [
         ("work_dir", work), ("case", "f"), ("mach", ";".join(map(str, machs))),
         ("altitude", ";".join(map(str, alts))), ("alpha", "-2;0;4.5"), ("beta", "0;3"), ("sref", 2), ("bref", 1),
-        ("cref", 0.5), ("xref", 0.1), ("yref", 0), ("zref", 0)]))
+        ("cref", 0.5), ("xref", 0.1), ("yref", 0), ("zref", 0)])
+
+
+def test_flight_conditions_and_distinct_inviscid_ones(tmp_path):
+    """Every Mach number at every altitude (altitude fastest), each at every sideslip and angle of attack."""
+    work = str(tmp_path)
+    machs, alts = (2.0, 0.8, 5.0), (0.0, 1000.0, 9000.0)
+    run_flight.main(flight_settings(os.path.join(work, "f.txt"), machs, alts))
+    pts = pd.read_csv(os.path.join(work, "f.ntvsp.points.csv"))
     rows = pd.read_csv(os.path.join(work, "f.ntvsp.flight.csv"))
     inv = pd.read_csv(os.path.join(work, "f.ntvsp.inviscid.csv"))
-    want = [(m, a, b) for m in machs for b in (0.0, 3.0) for a in (-2.0, 0.0, 4.5)]
-    assert list(zip(rows.Mach, rows.AoA, rows.Beta)) == want and list(rows.Case) == list(range(1, 31))
-    assert list(zip(rows.Altitude[::6], rows.Point[::6])) == list(zip(alts, range(1, 6)))
-    assert list(zip(inv.Mach, inv.AoA, inv.Beta)) == list(dict.fromkeys(want))  # first appearance, no repeats
+    assert list(zip(pts.Mach, pts.Altitude)) == [(m, h) for m in machs for h in alts]
+    assert list(pts.Point) == list(range(1, 10))
+    want = [(m, h, a, b) for m in machs for h in alts for b in (0.0, 3.0) for a in (-2.0, 0.0, 4.5)]
+    assert list(zip(rows.Mach, rows.Altitude, rows.AoA, rows.Beta)) == want and list(rows.Case) == list(range(1, 55))
+    assert list(zip(inv.Mach, inv.AoA, inv.Beta)) == list(dict.fromkeys((m, a, b) for m, _, a, b in want))
     assert (inv.Sref == 2).all() and (inv.Xref == 0.1).all()
+
+
+@pytest.mark.parametrize("machs, alts", [((2.0, 0.8, 2.0), (0.0,)), ((2.0,), (0.0, 1000.0, 1000.0))])
+def test_flight_values_given_twice(tmp_path, machs, alts):
+    with pytest.raises(DriverError, match="given twice"):
+        run_flight.main(flight_settings(os.path.join(str(tmp_path), "f.txt"), machs, alts))
 
 
 def test_database_by_altitude_and_mach_range(tmp_path):
     work = str(tmp_path)
     run_flight.main(settings(os.path.join(work, "f.ntvsp.settings.txt"), [
-        ("work_dir", work), ("case", "f"), ("mach", "2;2;4"), ("altitude", "0;5000;0"), ("alpha", "0;5;10"),
+        ("work_dir", work), ("case", "f"), ("mach", "2;4"), ("altitude", "0;5000"), ("alpha", "0;5;10"),
         ("beta", "0"), ("sref", 1), ("bref", 1), ("cref", 1), ("xref", 0), ("yref", 0), ("zref", 0)]))
     fl = os.path.join(work, "f")
     # a table by altitude on a coarser alpha grid, CN = alpha / 10 + altitude / 1e4, CA = 0.1
     t = pd.DataFrame([{"Mach": m, "Altitude": h, "AoA": a, "Beta": 0.0, "CA": 0.1, "CY": 0.0, "CN": a / 10 + h / 1e4,
                        "Cl": 0.0, "Cm": 0.0, "Cn": 0.0, "Sref": 1.0, "Bref": 1.0, "Cref": 1.0, "Xref": 0.0, "Yref": 0.0,
-                       "Zref": 0.0} for m, h in ((2, 0), (2, 5000), (4, 0)) for a in (0.0, 10.0)])
+                       "Zref": 0.0} for m in (2, 4) for h in (0, 5000) for a in (0.0, 10.0)])
     t.to_csv(os.path.join(work, "part.ntvsp.coefficients.csv"), index=False)
     db.main(settings(os.path.join(work, "db.txt"), [
         ("work_dir", work), ("case", "db"), ("flight", fl), ("contribution.kind", "coefficients"),

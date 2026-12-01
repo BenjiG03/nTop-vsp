@@ -116,14 +116,19 @@ def num(c, key, default=None):
         raise DriverError(f"component {c.get('name')}: {key} = '{c[key]}' is not a number")
 
 
-def slicer_basis(d, ex, ey):
-    """The in-plane axes nTop's Slice Body writes contours in: the frame's own, except for slicing along a world
-    axis, where it uses world axes (u, v) with u x v the slicing direction: the cyclic ones for +x, +y, +z and
-    (z, y), (x, z), (y, x) for -x, -y, -z (found by testing nTop 6.3.3; the four fins of a cruciform rocket)."""
-    for axis, basis in ((X, (Y, Z)), (Y, (Z, X)), (Z, (X, Y)), (-X, (Z, Y)), (-Y, (X, Z)), (-Z, (Y, X))):
-        if np.dot(d, axis) > 1.0 - 1e-9:
-            return basis
-    return ex, ey
+SLICER_AXES = {(0, 1): (Y, 0), (0, -1): (Y, 1), (1, 1): (X, 1), (1, -1): (X, 0), (2, 1): (X, 0), (2, -1): (X, 1)}
+
+
+def slicer_basis(d):
+    """The in-plane axes (u, v), u x v = d, that nTop's Slice Body writes contours in, whatever frame it is given
+    (measured, nTop 6.3.3): by the largest component of d (x first on ties) and its sign, one of u, v is the world y
+    (x dominant) or x (y or z dominant) projected on the plane."""
+    d = np.asarray(d, float)
+    k = int(np.argmax(np.abs(d)))
+    ref, slot = SLICER_AXES[(k, 1 if d[k] > 0 else -1)]
+    p = ref - (ref @ d) * d
+    p /= np.linalg.norm(p)
+    return (p, np.cross(d, p)) if slot == 0 else (np.cross(p, d), p)
 
 
 def contours(c, frame: F.Frame):
@@ -133,7 +138,7 @@ def contours(c, frame: F.Frame):
     if not os.path.isfile(path):
         raise DriverError(f"component {c['name']}: section file {path} not found")
     layers = S.read_cli(path)
-    m = np.vstack(slicer_basis(frame.ez, frame.ex, frame.ey)) @ np.column_stack([frame.ex, frame.ey])
+    m = np.vstack(slicer_basis(frame.ez)) @ np.column_stack([frame.ex, frame.ey])
     if not (abs(m[0, 0] - 1) < 1e-9 and abs(m[1, 1] - 1) < 1e-9):  # (u, v) in the slicer's basis to the frame's
         for l in layers:
             l.loops = [loop @ m for loop in l.loops]
@@ -164,7 +169,7 @@ def duct_cuts(c):
         o, ex, ey = (np.array([per[k + c][i] for c in "xyz"]) for k in "puv")
         ex, ey = D.unit(ex), D.unit(ey)
         n = np.cross(ex, ey)
-        bu, bv = slicer_basis(n, ex, ey)
+        bu, bv = slicer_basis(n)
         layers = [l for l in S.read_cli(path) if l.loops]
         if not layers:
             raise DriverError(f"duct {c['name']}: cut {i + 1} of {len(files)} is empty (the cutting plane misses the "

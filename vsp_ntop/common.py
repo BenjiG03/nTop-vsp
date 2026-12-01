@@ -152,6 +152,22 @@ def write_csv(path, header, rows):
             w.writerow(r)
 
 
+def write_table(path, frame, append=False):
+    """A DataFrame as CSV (header unquoted; floats in shortest round-trip form), through pyarrow's writer, or pandas'
+    (about 6x slower) without pyarrow."""
+    try:
+        import pyarrow as pa
+        import pyarrow.csv as pc
+    except ImportError:
+        frame.to_csv(path, mode="a" if append else "w", header=not append, index=False, lineterminator="\n")
+        return
+    with open(path, "ab" if append else "wb") as f:
+        if not append:
+            f.write((",".join(map(str, frame.columns)) + "\n").encode())
+        pc.write_csv(pa.Table.from_pandas(frame, preserve_index=False), f,
+                     pc.WriteOptions(include_header=False, quoting_style="none"))
+
+
 POINT_MAP_LINE = "%.9g,%.9g,%.9g,%.9g\n"
 
 

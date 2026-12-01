@@ -23,7 +23,13 @@ CASES = (
     ("mesh_plate_classical", "mesh", "plate", 1, {}),
     ("tw_plate", "tw", "plate", 0, {}),
     ("tw_cone", "tw", "cone", 0, {"Impact Method": 1}),
+    ("visc_plate_laminar", "visc", "plate", 0, {"Inviscid Pressure": 1, "Boundary Layer": 1}),
+    ("visc_plate_turbulent", "visc", "plate", 0, {"Inviscid Pressure": 1, "Boundary Layer": 0}),
+    ("visc_cone_wall", "visc", "cone", 0, {"Boundary Layer": 2, "Wall": 1}),
 )
+WALL_T = 300.0  # K, the default Wall Temperature
+TRANSITION_RE = 5e5  # the default Transition Reynolds Number
+PLOT_DATABASE, CENTER_DATABASE = "db_tw_plate", "db_tw_cone"
 READ_CASE = ("mesh_sphere_export", 2)
 READ_ROWS = (0, 1, 2)
 FAKE_JUMP = ((0.0, 0.0, 0.0, 0.0), (0.01, 0.0, 0.0, 100.0), (0.0, 0.02, 0.0, -50.0))  # x, y, z (m), Delta p (Pa)

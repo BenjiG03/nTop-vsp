@@ -13,7 +13,7 @@ from . import aerofit as af
 from .common import DriverError, Log, Settings, main_wrapper, write_csv
 from .flight import Flight
 from .reference import Reference
-from .run_database import COEFFICIENTS, contributions, evaluate, read_table
+from .run_database import COEFFICIENTS, contributions, evaluate, frame
 
 VALIDATIONS = ("configuration", "points")
 
@@ -52,16 +52,16 @@ def read_database(base):
     """(flight, conditions, {method: (n, 6)}) of a pre-run Aero Database (VSP)."""
     base = base.strip()
     flight = Flight(Settings(base + ".ntvsp.settings.txt").text("flight"))
-    rows = read_table(base + ".ntvsp.database.csv")
-    header = list(rows[0])
+    rows = frame(base + ".ntvsp.database.csv")
+    header = list(rows.columns)
     start = header.index("CN") + 1
     names = [h[len("CL_"):] for h in header[start::6]]
     for i, n in enumerate(names):
         want = [f"{c}_{n}" for c in COEFFICIENTS]
         if header[start + 6 * i:start + 6 * i + 6] != want:
             raise DriverError(f"{base}.ntvsp.database.csv: columns after CN are not six per contribution")
-    conds = [{k: r[k] for k in ("Mach", "Altitude", "AoA", "Beta")} for r in rows]
-    values = {n: np.array([[r[f"{c}_{n}"] for c in COEFFICIENTS] for r in rows], float) for n in names}
+    conds = rows[["Mach", "Altitude", "AoA", "Beta"]].to_dict("records")
+    values = {n: rows[[f"{c}_{n}" for c in COEFFICIENTS]].to_numpy(float) for n in names}
     return flight, conds, values
 
 
@@ -76,9 +76,8 @@ def method_values(case, log):
         raise DriverError(f"case {case['name']}: give a Database, or a Flight Condition and Contributions")
     flight = Flight(case["flight"])
     parts, names = contributions(case["contributions"], log)
-    rows = evaluate(flight, parts, names, log)
-    conds = [{k: r[k] for k in ("Mach", "Altitude", "AoA", "Beta")} for r in rows]
-    values = {n: np.array([r["parts"][n] for r in rows], float) for n in names}
+    rows, values = evaluate(flight, parts, names, log)
+    conds = rows[["Mach", "Altitude", "AoA", "Beta"]].to_dict("records")
     log(f"{case['name']}: {flight.describe()}; methods {', '.join(names)}")
     return flight, conds, values
 

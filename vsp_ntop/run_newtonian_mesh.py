@@ -10,11 +10,13 @@ import struct
 import sys
 
 import numpy as np
+import pandas as pd
 
 from . import local_methods as lm
+from . import mesh_kernels as mk
 from . import pressure
-from .common import DriverError, Log, Settings, main_wrapper, write_csv, write_point_map
-from .flight import Flight, _rows
+from .common import DriverError, Log, Settings, main_wrapper, write_point_map, write_table
+from .flight import Flight, table
 from .geometry import wind_axes
 
 MM = 0.001
@@ -84,34 +86,48 @@ def frame(aft, up):
     return x, np.cross(z, x), z
 
 
-def coefficients(centroids, vector_areas, normals, cp_max_field, conditions, mode, axes, ref, gamma=1.4,
-                 method="newtonian", expansion="prandtl_meyer", separated="freestream", impact="wedge",
-                 on_cp=None):
-    """Rows of HEADER for each condition (dict with Mach, AoA, Beta). Lengths in metres, areas in m^2."""
-    x, y, z = axes
-    sref, _, cref, centre = ref
-    arm = centroids - np.asarray(centre, float)
-    moment_area = np.cross(arm, vector_areas)  # (r - c) x S per face
-    rows = []
-    for c in conditions:
-        v = np.column_stack([x, y, z]) @ wind_axes(c["AoA"], c["Beta"])[0]  # the freestream in the mesh's axes
-        if mode == "user":
-            cpm = cp_max_field
-        else:
-            cpm = cp_max_stagnation(c["Mach"], gamma) if mode == "modified" else 2.0
-        if method == "tangent_wedge":
-            delta = np.arcsin(np.clip(-(normals @ v), -1.0, 1.0))
-            cp = lm.tangent_wedge_cp(delta, c["Mach"], cpm, gamma, expansion, separated, impact=impact)
-        else:
-            sine = np.maximum(-(normals @ v), 0.0)
-            cp = cpm * sine * sine
-        if on_cp is not None:
-            on_cp(c, cp)
-        force = -(cp[:, None] * vector_areas).sum(axis=0) / sref
-        moment = -(cp[:, None] * moment_area).sum(axis=0) / (sref * cref)
-        rows.append([c["Mach"], c["AoA"], c["Beta"], force @ x, force @ y, force @ z, moment @ x, moment @ y,
-                     moment @ z, sref, cref, cref, centre[0], centre[1], centre[2]])
-    return rows
+def cp_max(mach, mode, gamma=1.4):
+    """Cp_max common to the faces (Modified or Classical; User Defined is per face)."""
+    return cp_max_stagnation(mach, gamma) if mode == "modified" else 2.0
+
+
+def face_cp(normals, cp_max_field, c, mode, gamma=1.4, method="newtonian", expansion="prandtl_meyer",
+            separated="freestream", impact="wedge"):
+    """Cp of every face at condition ``c`` (Mach, AoA, Beta; ``normals`` in body axes x aft, y right, z up)."""
+    v = wind_axes(c["AoA"], c["Beta"])[0]
+    cpm = cp_max_field if mode == "user" else cp_max(c["Mach"], mode, gamma)
+    if method == "tangent_wedge":
+        return lm.tangent_wedge_cp(np.arcsin(np.clip(-(normals @ v), -1.0, 1.0)), c["Mach"], cpm, gamma, expansion,
+                                   separated, impact=impact)
+    return cpm * np.maximum(-(normals @ v), 0.0) ** 2
+
+
+def coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, axes, ref, gamma=1.4,
+                 method="newtonian", expansion="prandtl_meyer", separated="freestream", impact="wedge"):
+    """DataFrame of HEADER, one row per condition (``conds``: DataFrame with Mach, AoA, Beta). Lengths in metres,
+    areas in m^2."""
+    R = np.column_stack(axes)
+    centre = np.asarray(ref[3], float)
+    G = np.hstack([vector_areas, np.cross(centroids - centre, vector_areas)])
+    V, d_of = mk.directions(conds, R)
+    machs = conds["Mach"].to_numpy(float)
+    field = mode == "user"
+    cpm_face = np.asarray(cp_max_field, float) if field else np.ones(len(normals))
+    cpm_cond = np.array([1.0 if field else cp_max(m, mode, gamma) for m in machs])
+    if method == "tangent_wedge":
+        unique, m_of = np.unique(machs, return_inverse=True)
+        laws = [mk.law_table(m, gamma, impact, expansion, separated) for m in unique]
+        raw = mk.law_sums(normals, G, V, d_of, np.array([t[2] for t in laws]), np.array([t[0] for t in laws]),
+                          np.array([t[1] for t in laws]), cpm_cond, cpm_face, field, m_of.ravel(), mk.TABLE_POINTS)
+    else:
+        raw = mk.newtonian_sums(normals, G, V, cpm_face)[d_of] * cpm_cond[:, None]
+    out = pd.DataFrame(mk.to_coefficients(raw, R, ref), columns=HEADER[3:9])
+    out.insert(0, "Beta", conds["Beta"].to_numpy(float))
+    out.insert(0, "AoA", conds["AoA"].to_numpy(float))
+    out.insert(0, "Mach", machs)
+    for k, v in zip(HEADER[9:], (ref[0], ref[2], ref[2], *centre)):  # every moment over Sref cref
+        out[k] = v
+    return out
 
 
 def read_values(base, centroids_mm, user_cp_max):
@@ -125,7 +141,7 @@ def read_values(base, centroids_mm, user_cp_max):
             continue
         if not os.path.isfile(path):
             raise DriverError(f"{path} not found (nTop's evaluation of the body at the face centroids)")
-        v = np.loadtxt(path, delimiter=",", ndmin=2)
+        v = pd.read_csv(path, header=None, dtype=float).to_numpy()
         if v.shape != (len(centroids_mm), width):
             raise DriverError(f"{path}: {v.shape[0]} rows of {v.shape[1]} values, expected {len(centroids_mm)} rows of "
                               f"{width} (one per face)")
@@ -183,9 +199,9 @@ def main(settings_path):
     base = os.path.join(work, case)
     flight = s.text("flight").strip()
     fl = Flight(flight)
-    rows = _rows(flight + ".ntvsp.inviscid.csv")
+    rows = table(flight + ".ntvsp.inviscid.csv")
     lo, hi = s.real("mach_min"), s.real("mach_max")
-    conds = [r for r in rows if lo <= r["Mach"] < hi]
+    conds = rows[(rows["Mach"] >= lo) & (rows["Mach"] < hi)].reset_index(drop=True)
     mode = s.text("stagnation").strip().lower()
     if mode not in CP_MAX_MODES:
         raise DriverError(f"stagnation = {mode}: expected one of {', '.join(CP_MAX_MODES)}")
@@ -202,7 +218,7 @@ def main(settings_path):
         raise DriverError(f"expansion = {expansion}, separated = {separated}: expected prandtl_meyer or shadow, and "
                           "freestream or gabeaud")
     if method == "tangent_wedge":
-        sub = sorted({r["Mach"] for r in conds if r["Mach"] <= 1.0})
+        sub = sorted(set(conds["Mach"][conds["Mach"] <= 1.0]))
         if sub:
             raise DriverError(f"the tangent wedge needs a supersonic freestream: the flight condition has Mach "
                               f"{', '.join(f'{m:g}' for m in sub)} in [Mach Min, Mach Max); set Mach Min above 1")
@@ -227,22 +243,22 @@ def main(settings_path):
         log("note: the mesh is not closed (its vector areas do not sum to zero)")
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
     removed = pressure.clear(base)
-    on_cp = None
-    if export:
-        written = []
-
-        def on_cp(c, cp):  # every flight condition (any altitude) at this Mach, alpha, beta
-            for row in pressure.cases_at(fl, c["Mach"], c["AoA"], c["Beta"]):
-                pressure.write(base, row["Case"], centroids, row["Pressure"] + row["Dynamic_Pressure"] * cp)
-                written.append(int(row["Case"]))
     out = coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, axes, fl.ref, method=method,
-                       expansion=expansion, separated=separated, impact=impact, on_cp=on_cp)
+                       expansion=expansion, separated=separated, impact=impact)
     if export:
+        R = np.column_stack(axes)
+        cases = pressure.cases_at(fl, conds)
+        for (m, a, b), at in cases.groupby(["Mach", "AoA", "Beta"]):
+            cp = face_cp(normals @ R, cp_max_field, {"Mach": m, "AoA": a, "Beta": b}, mode, method=method,
+                         expansion=expansion, separated=separated, impact=impact)
+            for row in at.itertuples():
+                pressure.write(base, row.Case, centroids, row.Pressure + row.Dynamic_Pressure * cp)
         log(f"pressures (Pa) at the {len(centroids)} face centroids of flight condition cases "
-            f"{', '.join(str(n) for n in sorted(written))}: {os.path.basename(base)}.ntvsp.pressure.<Case>.csv")
+            f"{', '.join(str(int(n)) for n in sorted(cases['Case']))}: "
+            f"{os.path.basename(base)}.ntvsp.pressure.<Case>.csv")
     elif removed:
         log(f"removed {removed} pressure files of an earlier run (Export Pressures is off)")
-    write_csv(base + ".ntvsp.coefficients.csv", HEADER, out)
+    write_table(base + ".ntvsp.coefficients.csv", out)
     log("done")
     log.close()
 

@@ -5,8 +5,9 @@ from __future__ import annotations
 import glob
 import os
 
+import pandas as pd
+
 from .common import write_point_map
-from .flight import same
 
 KINDS = ("pressure", "pressure_jump")
 
@@ -25,9 +26,12 @@ def clear(base):
     return n
 
 
-def cases_at(flight, mach, aoa, beta):
-    """The flight condition rows (dicts) with this Mach number, angle of attack and sideslip, at any altitude."""
-    return [c for c in flight.conditions if same(c["Mach"], mach) and same(c["AoA"], aoa) and same(c["Beta"], beta)]
+def cases_at(flight, conds):
+    """The flight condition rows (DataFrame) at the Mach numbers, angles of attack and sideslips of ``conds``
+    (DataFrame), at any altitude."""
+    def key(d):
+        return pd.MultiIndex.from_arrays([d[c].round(9) for c in ("Mach", "AoA", "Beta")])
+    return flight.table[key(flight.table).isin(key(conds))]
 
 
 def write(base, case, points, values, kind="pressure"):

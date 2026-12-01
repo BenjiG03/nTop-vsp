@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import os
 
-from .common import DriverError, Log, Settings, main_wrapper, write_csv
-from .flight import CONDITION_COLUMNS, FEET, INVISCID_COLUMNS, POINT_COLUMNS, same
+import numpy as np
+import pandas as pd
+
+from .common import DriverError, Log, Settings, main_wrapper, write_csv, write_table
+from .flight import CONDITION_COLUMNS, FEET, INVISCID_COLUMNS, POINT_COLUMNS, REFERENCE_COLUMNS, distinct, same
 
 ALTITUDE_RANGE = (-5004.0, 81020.0)  # ambiance's range, metres
 
@@ -60,24 +63,27 @@ def main(settings_path):
            if same(a["Mach"], b["Mach"]) and same(a["Altitude"], b["Altitude"])]
     if dup:
         raise DriverError(f"flight point Mach {dup[0][0]['Mach']:g} at {dup[0][0]['Altitude']:g} m is given twice")
-    write_csv(os.path.join(work, case + ".ntvsp.points.csv"), POINT_COLUMNS, [[p[c] for c in POINT_COLUMNS] for p in points])
+    write_csv(os.path.join(work, case + ".ntvsp.points.csv"), POINT_COLUMNS,
+              [[p[c] for c in POINT_COLUMNS] for p in points])
 
-    rows, inviscid = [], []
-    for p in points:
-        for b in betas:
-            for a in alphas:
-                rows.append([len(rows) + 1, p["Point"], p["Mach"], p["Altitude"], a, b] +
-                            [p[c] for c in ("Temperature", "Pressure", "Density", "Velocity", "Dynamic_Pressure",
-                                            "Re_cref")] + ref)
-                if not any(same(r[0], p["Mach"]) and same(r[1], a) and same(r[2], b) for r in inviscid):
-                    inviscid.append([p["Mach"], a, b] + ref)
-    write_csv(os.path.join(work, case + ".ntvsp.flight.csv"), CONDITION_COLUMNS, rows)
-    write_csv(os.path.join(work, case + ".ntvsp.inviscid.csv"), INVISCID_COLUMNS, inviscid)
+    # point x sideslip x angle of attack, angle of attack fastest
+    pt = pd.DataFrame(points).loc[np.repeat(np.arange(len(points)), len(betas) * len(alphas))].reset_index(drop=True)
+    pt["AoA"] = np.tile(alphas, len(points) * len(betas))
+    pt["Beta"] = np.tile(np.repeat(betas, len(alphas)), len(points))
+    pt["Case"] = np.arange(1, len(pt) + 1)
+    for c, v in zip(REFERENCE_COLUMNS, ref):
+        pt[c] = v
+    write_table(os.path.join(work, case + ".ntvsp.flight.csv"), pt[list(CONDITION_COLUMNS)])
+    # distinct (Mach, AoA, Beta), first appearance; Mach numbers within ``same`` of one another are one
+    unique = distinct(machs)
+    mach_key = np.repeat([next(i for i, u in enumerate(unique) if same(u, m)) for m in machs], len(betas) * len(alphas))
+    inviscid = pt[~pd.DataFrame({"m": mach_key, "a": pt["AoA"], "b": pt["Beta"]}).duplicated().to_numpy()]
+    write_table(os.path.join(work, case + ".ntvsp.inviscid.csv"), inviscid[list(INVISCID_COLUMNS)])
     for p in points:
         log(f"point {p['Point']}: Mach {p['Mach']:g} at {p['Altitude']:g} m ({p['Altitude_ft']:.0f} ft): "
             f"T {p['Temperature']:.2f} K, p {p['Pressure']:.1f} Pa, rho {p['Density']:.5g} kg/m^3, "
             f"V {p['Velocity']:.2f} m/s, q {p['Dynamic_Pressure']:.1f} Pa, Re/m {p['Re_per_m']:.4g}")
-    log(f"{len(rows)} conditions ({len(points)} points x {len(betas)} sideslips x {len(alphas)} angles of attack); "
+    log(f"{len(pt)} conditions ({len(points)} points x {len(betas)} sideslips x {len(alphas)} angles of attack); "
         f"Sref {sref:g} m^2, bref {bref:g} m, cref {cref:g} m, moments about ({point_ref[0]:g}, {point_ref[1]:g}, "
         f"{point_ref[2]:g}) m")
     log("done")

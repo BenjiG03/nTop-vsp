@@ -29,8 +29,8 @@ Flight Condition (VSP) ──────────────── into eve
 
 Driver blocks write a settings file (`key = value`, SI units) and run `python -m vsp_ntop.<module> <settings>` with
 nTop's **Run Command**. The drivers run OpenVSP and VSPAERO and write CSV files that reader blocks import. A failed run
-stops the notebook with the driver's error; every run leaves `<Case Name>.ntvsp.log`. Modified Newtonian and the
-Viscous Correction are pure nTop block graphs.
+stops the notebook with the driver's error; every run leaves `<Case Name>.ntvsp.log`. Modified Newtonian (VSP) is a
+pure nTop block graph; the on-mesh blocks sum faces with numba kernels (`mesh_kernels.py`, compiled once and cached).
 
 - `blocks/`: the custom blocks, one `.ntop` each (File > Import, or drag into a notebook).
 - `examples/`: the X-59 aero database and mixed-analysis notebooks, and the DOE script.
@@ -85,7 +85,7 @@ Command blocks.
 | Modified Newtonian Pressure (VSP) | scalar field | static pressure (Pa) of one case on the body |
 | Surface Pressure (VSP) | Scalar Point Map | exported static pressure (Pa) of one case |
 | Surface Pressure Jump (VSP) | Scalar Point Map | VSPAERO thin-surface pressure jump plus a Reference Pressure |
-| Viscous Correction (VSP) | results path | skin friction at every condition, in nTop |
+| Viscous Correction (VSP) | results path | skin friction at every condition, summed over a mesh |
 | Aero Coefficients (VSP) | results path | six coefficient lists from anywhere |
 | Aero Contribution (VSP) and its wrappers | text | one analysis's share of the database: Use, Mach range, Scale |
 | Base Drag Contribution (VSP) | text | base pressure law times a given base area, as a contribution |
@@ -199,16 +199,20 @@ coefficient table. The fitted design is within 1 to 2% of hand-written designs.
   Cone** (Taylor-Maccoll, tabulated per Mach), rising as sin²δ to Cp_max above detachment; leeward Prandtl-Meyer or
   Newtonian shadow; strongly turned faces blend to **Separated Faces**. Supersonic only. Use it for thin surfaces:
   on a slender body it over-predicts crossflow lift several times. On the rocket's fins it is within 3% of SU2 at
-  Mach 3 to 5.
+  Mach 3 to 5. The faces use Cp tabulated against sin δ per Mach (2 × 2048 points, a node at detachment; within
+  2e-6 of the exact law); the bridge above detachment is exact.
 - **Viscous Correction (VSP)**: skin friction at the Newtonian (or freestream) edge state, Eckert laminar, van
-  Driest II turbulent, sudden transition.
+  Driest II turbulent, sudden transition, summed over a **Mesh** of the **Body** (`run_viscous_mesh.py`). The edge
+  state is computed once per (Mach, alpha, beta); each altitude adds only its Reynolds numbers.
 
-Axes: x along **Aft Axis**, z toward **Up Axis**. Each writes `<Flight Condition>_<Case Name>.ntvsp.coefficients.csv`
-for **Coefficients Contribution (VSP)**. Validation: `validation/newtonian/REPORT.md` (sphere CD within 8e-4).
+Axes: x along **Aft Axis**, z toward **Up Axis**. Modified Newtonian (VSP) writes
+`<Flight Condition>_<Case Name>.ntvsp.coefficients.csv`, the mesh blocks `<Case Name>.ntvsp.coefficients.csv` in the
+Working Directory, for **Coefficients Contribution (VSP)**. Validation: `validation/newtonian/REPORT.md` (sphere CD within 8e-4).
 
-**Run time**: Surface Integrals cost 1 to 3 s each per condition; the mesh blocks cost one mesh and a sum per
-condition (330 conditions on 611,000 faces: 99 s for four runs, against 750 s for 4 conditions by Surface
-Integrals).
+**Run time**: Surface Integrals cost 1 to 3 s each per condition. On mesh, 57,400 conditions (14 Mach × 10 altitudes
+× 41 alpha × 10 beta) on a 20,000-face VSP mesh take, after numba's first compile: Flight Condition 0.2 s, Newtonian
+0.1 s, Tangent Wedge 0.4 s, Viscous Correction 2.7 s, Aero Database 0.5 s. Run them from the Python Server blocks to
+skip the per-run Python and numba start-up (about 1 to 2 s).
 
 ## Surface pressures
 

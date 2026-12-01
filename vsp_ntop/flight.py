@@ -1,8 +1,11 @@
 """Flight conditions shared by every analysis: Mach and altitude through the US Standard Atmosphere 1976."""
 from __future__ import annotations
 
-import csv
 import os
+from functools import cached_property
+
+import numpy as np
+import pandas as pd
 
 from .common import DriverError, Settings
 
@@ -20,15 +23,28 @@ def same(a, b, tol=TOL):
     return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
 
 
-def _rows(path):
+def table(path):
+    """A Flight Condition CSV as a DataFrame of floats."""
     if not os.path.isfile(path):
         raise DriverError(f"{path} not found; connect the output of Flight Condition (VSP)")
-    with open(path, newline="", encoding="utf-8") as f:
-        return [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f)]
+    return pd.read_csv(path, dtype=float)
+
+
+def _rows(path):
+    return table(path).to_dict("records")
+
+
+def distinct(values):
+    """Distinct values (``same`` tolerance), in order of first appearance."""
+    out = []
+    for v in pd.unique(np.asarray(values, float)):
+        if not any(same(v, u) for u in out):
+            out.append(float(v))
+    return out
 
 
 class Flight:
-    """A Flight Condition's results: ``points``, ``conditions`` (dicts of the CSV columns) and ``ref`` =
+    """A Flight Condition's results: ``points``, ``table`` (DataFrame) or ``conditions`` (dicts) and ``ref`` =
     (Sref, bref, cref, (x, y, z)) in metres."""
 
     def __init__(self, base):
@@ -39,22 +55,18 @@ class Flight:
         s = Settings(base + ".ntvsp.settings.txt")
         self.ref = (s.real("sref"), s.real("bref"), s.real("cref"), (s.real("xref"), s.real("yref"), s.real("zref")))
         self.points = _rows(base + ".ntvsp.points.csv")
-        self.conditions = _rows(base + ".ntvsp.flight.csv")
+        self.table = table(base + ".ntvsp.flight.csv")
+
+    @cached_property
+    def conditions(self):
+        return self.table.to_dict("records")
 
     def machs(self):
         """Distinct Mach numbers, in order of first appearance."""
-        out = []
-        for p in self.points:
-            if not any(same(p["Mach"], m) for m in out):
-                out.append(p["Mach"])
-        return out
+        return distinct([p["Mach"] for p in self.points])
 
     def angles(self, key):
-        out = []
-        for c in self.conditions:
-            if not any(same(c[key], a) for a in out):
-                out.append(c[key])
-        return out
+        return distinct(self.table[key])
 
     def point_at(self, mach, re_cref=None):
         """The flight point with this Mach number (and Reynolds number, when several share the Mach number)."""
@@ -71,4 +83,4 @@ class Flight:
         alts = ", ".join("%g" % p["Altitude"] for p in self.points)
         return (f"{n} flight point{'s' if n != 1 else ''} (Mach {machs}; altitude {alts} m), "
                 f"{len(self.angles('AoA'))} angles of attack, {len(self.angles('Beta'))} sideslips: "
-                f"{len(self.conditions)} conditions")
+                f"{len(self.table)} conditions")

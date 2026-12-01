@@ -10,10 +10,10 @@ import os
 import re
 
 import numpy as np
+import pandas as pd
 
-from .common import DriverError, Log, Settings, main_wrapper, write_csv
-from .flight import Flight, same
-from .geometry import ls_slope, wind_axes
+from .common import DriverError, Log, Settings, main_wrapper, write_table
+from .flight import Flight
 
 COEFFICIENTS = ("CL", "CD", "CY", "Cl", "Cm", "Cn")
 TOL = 1e-6
@@ -22,104 +22,118 @@ TOL = 1e-6
 # --- axes
 
 def wind_to_body(cd, cy, cl, alpha, beta):
-    v, lift, side = wind_axes(alpha, beta)
-    return cd * v + cy * side + cl * lift
+    """Body-axis force(s) (..., 3) from wind-axis coefficients (scalars or arrays)."""
+    v, lift, side = (np.moveaxis(np.asarray(e), 0, -1) for e in _wind(alpha, beta))
+    return (np.asarray(cd)[..., None] * v + np.asarray(cy)[..., None] * side + np.asarray(cl)[..., None] * lift)
 
 
 def body_to_wind(f, alpha, beta):
-    v, lift, side = wind_axes(alpha, beta)
-    return lift @ f, v @ f, side @ f  # CL, CD, CY
+    """(CL, CD, CY) of body-axis force(s) ``f`` (..., 3)."""
+    v, lift, side = (np.moveaxis(np.asarray(e), 0, -1) for e in _wind(alpha, beta))
+    return (lift * f).sum(-1), (v * f).sum(-1), (side * f).sum(-1)
+
+
+def _wind(alpha, beta):
+    a, b = np.radians(np.asarray(alpha, float)), np.radians(np.asarray(beta, float))
+    ca, sa, cb, sb = np.cos(a), np.sin(a), np.cos(b), np.sin(b)
+    zero = np.zeros_like(ca)
+    return np.array([ca * cb, -sb + zero, sa * cb]), np.array([-sa, zero, ca]), np.array([ca * sb, cb + zero, sa * sb])
 
 
 # --- interpolation
 
-def _key(v):
-    return round(v, 6)
-
-
 class Grid:
     """Values on a Mach x alpha x beta tensor grid (some axes may hold one value, some points may be missing),
-    interpolated multilinearly."""
+    interpolated multilinearly. ``keys`` (k, 3) Mach, alpha, beta; ``values`` (k, n)."""
 
-    def __init__(self, name, points):
+    def __init__(self, name, keys, values):
         self.name = name
-        keys = np.round([p for p, _ in points], 6).reshape(-1, 3)
-        seen = set()
-        for k, (m, a, b) in zip(map(tuple, keys), (p for p, _ in points)):
-            if k in seen:
-                raise DriverError(f"{name}: two sets of values at Mach {m:g}, alpha {a:g}, beta {b:g}")
-            seen.add(k)
+        keys = np.round(np.asarray(keys, float).reshape(-1, 3), 6)
+        values = np.asarray(values, float).reshape(len(keys), -1)
+        dup = pd.DataFrame(keys).duplicated().to_numpy()
+        if dup.any():
+            m, a, b = keys[np.flatnonzero(dup)[0]]
+            raise DriverError(f"{name}: two sets of values at Mach {m:g}, alpha {a:g}, beta {b:g}")
         self.axes = [np.unique(keys[:, i]) for i in range(3)]
         idx = tuple(np.searchsorted(ax, keys[:, i]) for i, ax in enumerate(self.axes))
-        self.values = np.full(tuple(len(ax) for ax in self.axes) + (len(points[0][1]) if points else 0,), np.nan)
-        self.values[idx] = [v for _, v in points]
+        self.values = np.full(tuple(len(ax) for ax in self.axes) + (values.shape[1],), np.nan)
+        self.values[idx] = values
 
-    def _bracket(self, i, x, what, cond):
-        """(index, weight) of the grid values around ``x`` on axis ``i``."""
+    def _bracket(self, i, x, what, conds):
+        """(index, weight of the next index) of the grid values around ``x`` (array) on axis ``i``; a value within
+        TOL of a grid value takes it alone."""
         ax = self.axes[i]
         if len(ax) == 1:
-            if abs(ax[0] - x) > TOL:
-                raise DriverError(f"{self.name} has {what} {ax[0]:g} only; the database asks for {what} {x:g} ({cond})")
-            return [(0, 1.0)]
-        if x < ax[0] - TOL or x > ax[-1] + TOL:
-            raise DriverError(f"{self.name} covers {what} {ax[0]:g} to {ax[-1]:g}; the database asks for {what} {x:g} "
-                              f"({cond})")
-        j = int(np.clip(np.searchsorted(ax, x - TOL) - 1, 0, len(ax) - 2))  # the first interval holding x
-        t = float(np.clip((x - ax[j]) / (ax[j + 1] - ax[j]), 0.0, 1.0))
-        return [(j, 1.0 - t), (j + 1, t)]
+            bad = np.flatnonzero(np.abs(ax[0] - x) > TOL)
+            if len(bad):
+                raise DriverError(f"{self.name} has {what} {ax[0]:g} only; the database asks for {what} "
+                                  f"{x[bad[0]]:g} ({conds(bad[0])})")
+            return np.zeros(len(x), int), np.zeros(len(x))
+        bad = np.flatnonzero((x < ax[0] - TOL) | (x > ax[-1] + TOL))
+        if len(bad):
+            raise DriverError(f"{self.name} covers {what} {ax[0]:g} to {ax[-1]:g}; the database asks for {what} "
+                              f"{x[bad[0]]:g} ({conds(bad[0])})")
+        j = np.clip(np.searchsorted(ax, x - TOL) - 1, 0, len(ax) - 2)  # the first interval holding x
+        t = np.clip((x - ax[j]) / (ax[j + 1] - ax[j]), 0.0, 1.0)
+        near = np.abs(ax[j + 1] - x) <= TOL
+        t = np.where(np.abs(ax[j] - x) <= TOL, 0.0, np.where(near, 1.0, t))
+        return j, t
 
     def at(self, m, a, b):
-        """The values at a condition it has, else interpolated between the grid points around it."""
-        cond = f"Mach {m:g}, alpha {a:g}, beta {b:g}"
-        near = [np.flatnonzero(np.abs(ax - x) <= TOL) for ax, x in zip(self.axes, (m, a, b))]
-        if all(len(k) for k in near) and not np.isnan(self.values[near[0][0], near[1][0], near[2][0]]).any():
-            return self.values[near[0][0], near[1][0], near[2][0]].copy()
-        out = 0.0
-        for (i, wm), (j, wa), (k, wb) in itertools.product(*(self._bracket(n, x, w, cond) for n, (x, w) in
-                                                             enumerate(((m, "Mach"), (a, "alpha"), (b, "beta"))))):
-            w = wm * wa * wb
-            if w == 0.0:
-                continue
-            vals = self.values[i, j, k]
-            if np.isnan(vals).any():
-                mm, aa, bb = self.axes[0][i], self.axes[1][j], self.axes[2][k]
-                raise DriverError(f"{self.name} has no values at {cond} and cannot interpolate there: it lacks "
+        """Values (k, n) at conditions (arrays): the grid's own where it has them, else interpolated between the grid
+        points around them."""
+        x = [np.atleast_1d(np.asarray(v, float)) for v in (m, a, b)]
+        conds = lambda q: f"Mach {x[0][q]:g}, alpha {x[1][q]:g}, beta {x[2][q]:g}"  # noqa: E731
+        br = [self._bracket(i, x[i], w, conds) for i, w in enumerate(("Mach", "alpha", "beta"))]
+        out = np.zeros((len(x[0]), self.values.shape[-1]))
+        for corner in itertools.product((0, 1), repeat=3):
+            w = np.ones(len(x[0]))
+            idx = []
+            for (j, t), c, ax in zip(br, corner, self.axes):
+                w = w * (t if c else 1.0 - t)
+                idx.append(np.minimum(j + c, len(ax) - 1))
+            vals = self.values[tuple(idx)]
+            missing = np.flatnonzero((w > 0.0) & np.isnan(vals).any(axis=1))
+            if len(missing):
+                q = missing[0]
+                mm, aa, bb = (ax[i[q]] for ax, i in zip(self.axes, idx))
+                raise DriverError(f"{self.name} has no values at {conds(q)} and cannot interpolate there: it lacks "
                                   f"Mach {mm:g}, alpha {aa:g}, beta {bb:g}. Interpolation needs every "
                                   "combination of the neighbouring Mach numbers and angles; or compute it at "
                                   "the database's conditions")
-            out = out + w * vals
+            out += np.where(w[:, None] > 0.0, w[:, None] * vals, 0.0)
         return out
 
 
 def interp_mach(name, points, m):
+    """Values at Mach numbers ``m`` (array) of (Mach, value) ``points``, linear in Mach."""
     x, y = np.array(sorted(points), float).reshape(-1, 2).T
-    if not len(x) or m < x[0] - TOL or m > x[-1] + TOL:
-        raise DriverError(f"{name} was run from Mach {x[0]:g} to {x[-1]:g} but applies at Mach {m:g}: run it "
+    m = np.asarray(m, float)
+    if not len(x) or (m < x[0] - TOL).any() or (m > x[-1] + TOL).any():
+        bad = m[(m < x[0] - TOL) | (m > x[-1] + TOL)][0] if len(x) else m[0]
+        raise DriverError(f"{name} was run from Mach {x[0]:g} to {x[-1]:g} but applies at Mach {bad:g}: run it "
                           "over the Mach numbers where it applies, or narrow its Mach range")
-    exact = np.flatnonzero(np.abs(x - m) <= TOL)
-    return float(y[exact[0]] if len(exact) else np.interp(m, x, y))
+    return np.interp(m, x, y)
 
 
 # --- contributions
 
-def read_table(path, allow_empty=False):
+def frame(path, allow_empty=False):
+    """A results CSV as a DataFrame (numeric columns as floats)."""
     if not os.path.isfile(path):
         raise DriverError(f"{path} not found; run the analysis first and connect its output")
-    with open(path, newline="", encoding="utf-8") as f:
-        rows = list(csv.reader(f))
-    if len(rows) < 2 and not allow_empty:
+    try:
+        t = pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        t = pd.DataFrame()
+    if t.empty and not allow_empty:
         raise DriverError(f"{path} has no results")
-    out = []
-    for r in rows[1:]:
-        if r:
-            row = {}
-            for h, v in zip(rows[0], r):
-                try:
-                    row[h] = float(v)
-                except ValueError:
-                    row[h] = v
-            out.append(row)
-    return out
+    return t.apply(lambda c: c.astype(float) if pd.api.types.is_numeric_dtype(c) else c)
+
+
+def read_table(path, allow_empty=False):
+    """A results CSV as a list of dicts."""
+    return frame(path, allow_empty).to_dict("records")
 
 
 ALT_TOL = 0.5  # metres: flight points at the same altitude
@@ -149,18 +163,16 @@ class Contribution:
         base = c["results"]
         flight = Flight(Settings(base + ".ntvsp.settings.txt").text("flight"))
         self.sref, self.bref, self.cref, self.point = flight.ref
-        rows = read_table(base + ".ntvsp.polar.csv")
-        bad = [r for r in rows if r.get("Converged", 1) == 0]
+        rows = frame(base + ".ntvsp.polar.csv")
+        bad = int((rows["Converged"] == 0).sum()) if "Converged" in rows else 0
         if bad:
-            log(f"warning: {self.name}: {len(bad)} cases did not pass VSPAERO's convergence check")
+            log(f"warning: {self.name}: {bad} cases did not pass VSPAERO's convergence check")
         tot = c.get("terms", "inviscid") == "total"
-        f = ("CFxtot", "CFytot", "CFztot", "CMxtot", "CMytot", "CMztot") if tot else \
-            ("CFix", "CFiy", "CFiz", "CMix", "CMiy", "CMiz")
+        f = ["CFxtot", "CFytot", "CFztot", "CMxtot", "CMytot", "CMztot"] if tot else \
+            ["CFix", "CFiy", "CFiz", "CMix", "CMiy", "CMiz"]
         # One grid per Reynolds number.
-        self.grids = {}
-        for re_ in sorted({r["Re_1e6"] for r in rows}):
-            sub = [r for r in rows if r["Re_1e6"] == re_]
-            self.grids[re_ * 1e6] = Grid(self.name, [((r["Mach"], r["AoA"], r["Beta"]), [r[k] for k in f]) for r in sub])
+        self.grids = {re_ * 1e6: Grid(self.name, sub[["Mach", "AoA", "Beta"]].to_numpy(), sub[f].to_numpy())
+                      for re_, sub in rows.groupby("Re_1e6")}
         log(f"{self.name}: VSPAERO {'total' if tot else 'inviscid'} coefficients, {len(rows)} cases "
             f"({len(self.grids)} Reynolds numbers) from {base}")
 
@@ -170,93 +182,106 @@ class Contribution:
         self.sref, self.bref, self.cref = flight.ref[0], 1.0, 1.0
         self.point = None  # no moment information
         if self.kind == "wave":
-            rows = read_table(base + ".ntvsp.wave.csv", allow_empty=True)
-            self.mach_points = {None: [(r["Mach"], r["CD_wave"]) for r in rows]}
+            rows = frame(base + ".ntvsp.wave.csv", allow_empty=True)
+            self.mach_points = {None: list(zip(rows["Mach"], rows["CD_wave"])) if len(rows) else []}
         else:
-            rows = read_table(base + ".ntvsp.parasite.csv")
-            self.mach_points = {}
-            for r in rows:
-                self.mach_points.setdefault(r["Altitude_m"], []).append((r["Mach"], r["Total_CD"]))
+            rows = frame(base + ".ntvsp.parasite.csv")
+            self.mach_points = {h: list(zip(g["Mach"], g["Total_CD"]))
+                                for h, g in rows.groupby("Altitude_m", sort=False)}
         ms = [m for v in self.mach_points.values() for m, _ in v]
         log(f"{self.name}: {'Wave' if self.kind == 'wave' else 'Parasite'} Drag at "
             + (f"Mach {min(ms):g} to {max(ms):g}" if ms else "no Mach number") + f" from {base}")
 
     def _coefficients(self, c, log):
         base = c["results"]
-        rows = read_table(base + ".ntvsp.coefficients.csv", allow_empty=True)
-        self.by_altitude = rows and "Altitude" in rows[0]
-        refs = {tuple(round(r[k], 9) for k in ("Sref", "Bref", "Cref", "Xref", "Yref", "Zref")) for r in rows}
+        rows = frame(base + ".ntvsp.coefficients.csv", allow_empty=True)
+        self.by_altitude = "Altitude" in rows
+        cols = ["Sref", "Bref", "Cref", "Xref", "Yref", "Zref"]
+        refs = rows[cols].round(9).drop_duplicates().to_numpy() if len(rows) else np.zeros((0, 6))
         if len(refs) > 1:
             raise DriverError(f"{self.name}: its rows have different reference values or moment points")
-        if refs:
-            self.sref, self.bref, self.cref, *p = refs.pop()
+        if len(refs):
+            self.sref, self.bref, self.cref, *p = refs[0]
             self.point = tuple(p)
-        wind = rows and "CD" in rows[0]
-        groups = {}
-        for r in rows:
-            if wind:  # CD, CY, CL, Cl, Cm, Cn (body-axis signs) -> x aft, y right, z up
-                force = wind_to_body(r["CD"], r["CY"], r["CL"], r["AoA"], r["Beta"])
-                c6 = list(force) + [-r["Cl"], r["Cm"], -r["Cn"]]
-            else:
-                c6 = [r[k] for k in ("CA", "CY", "CN", "Cl", "Cm", "Cn")]
-            groups.setdefault(r["Altitude"] if self.by_altitude else None, []).append(((r["Mach"], r["AoA"], r["Beta"]), c6))
-        self.grids = {h: Grid(self.name, pts) for h, pts in groups.items()}
-        machs = [p[0][0] for pts in groups.values() for p in pts]
-        log(f"{self.name}: {len(rows)} coefficient rows" + (f", Mach {min(machs):g} to {max(machs):g}" if machs else "")
+        if "CD" in rows:  # CD, CY, CL, Cl, Cm, Cn (body-axis signs) -> x aft, y right, z up
+            force = wind_to_body(rows["CD"], rows["CY"], rows["CL"], rows["AoA"], rows["Beta"])
+            c6 = np.column_stack([force, -rows["Cl"], rows["Cm"], -rows["Cn"]])
+        else:
+            c6 = rows[["CA", "CY", "CN", "Cl", "Cm", "Cn"]].to_numpy(float).reshape(-1, 6)
+        keys = rows[["Mach", "AoA", "Beta"]].to_numpy(float).reshape(-1, 3)
+        if self.by_altitude:
+            h = rows["Altitude"].to_numpy(float)
+            self.grids = {a: Grid(self.name, keys[h == a], c6[h == a]) for a in pd.unique(h)}
+        else:
+            self.grids = {None: Grid(self.name, keys, c6)} if len(rows) else {}
+        log(f"{self.name}: {len(rows)} coefficient rows"
+            + (f", Mach {rows['Mach'].min():g} to {rows['Mach'].max():g}" if len(rows) else "")
             + (" by altitude" if self.by_altitude else "") + f", from {base}")
 
     def applies(self, m):
-        return self.mach_min - TOL <= m < self.mach_max - TOL
+        return (self.mach_min - TOL <= m) & (m < self.mach_max - TOL)
 
-    def _at_altitude(self, table, h):
-        for key, v in table.items():
-            if key is None or abs(key - h) <= ALT_TOL:
-                return v
-        return None
+    def _by_altitude(self, table, h):
+        """[(key, rows at it)] of a table by altitude (key None: every row); rows at no key are left out."""
+        left = np.ones(len(h), bool)
+        out = []
+        for key in table:
+            at = left.copy() if key is None else left & (np.abs(key - h) <= ALT_TOL)
+            left &= ~at
+            if at.any():
+                out.append((key, np.flatnonzero(at)))
+        return out, np.flatnonzero(left)
 
-    def body(self, cond):
-        m, h, a, b = cond["Mach"], cond["Altitude"], cond["AoA"], cond["Beta"]
+    def body(self, conds):
+        """(body-axis force and moment coefficients (k, 6), where it applies (k,)) at conditions (DataFrame)."""
+        m, h, a, b = (conds[k].to_numpy(float) for k in ("Mach", "Altitude", "AoA", "Beta"))
+        v, ok = np.zeros((len(m), 6)), np.zeros(len(m), bool)
         if self.kind == "vspaero":
-            grid = self.grids[min(self.grids, key=lambda re_: abs(np.log(max(re_, 1.0)) -
-                                                                  np.log(max(cond["Re_cref"], 1.0))))]
-            if not grid.axes[0][0] - TOL <= m <= grid.axes[0][-1] + TOL:
-                return None  # outside the Mach numbers VSPAERO ran
-            v = grid.at(m, a, b)
+            res = np.array(list(self.grids))
+            pick = np.abs(np.log(np.maximum(res, 1.0))[None, :] -
+                          np.log(np.maximum(conds["Re_cref"].to_numpy(float), 1.0))[:, None]).argmin(axis=1)
+            for i, grid in enumerate(self.grids.values()):
+                at = np.flatnonzero((pick == i) & (grid.axes[0][0] - TOL <= m) & (m <= grid.axes[0][-1] + TOL))
+                v[at], ok[at] = grid.at(m[at], a[at], b[at]), True  # outside its Mach numbers: not applied
         elif self.kind == "coefficients":
-            grid = self._at_altitude(self.grids, h)
-            if grid is None or not len(grid.axes[0]) or not grid.axes[0][0] - TOL <= m <= grid.axes[0][-1] + TOL:
-                return None  # computed only over its own Mach range (and altitudes)
-            v = grid.at(m, a, b)
+            for key, at in self._by_altitude(self.grids, h)[0]:
+                grid = self.grids[key]
+                at = at[(grid.axes[0][0] - TOL <= m[at]) & (m[at] <= grid.axes[0][-1] + TOL)]
+                v[at], ok[at] = grid.at(m[at], a[at], b[at]), True  # only over its own Mach range and altitudes
         else:
-            pts = self._at_altitude(self.mach_points, h)
-            if pts is None:
-                raise DriverError(f"{self.name} has no flight point at altitude {h:g} m: run it on the database's "
-                                  "flight condition")
-            if not pts or not min(x for x, _ in pts) - TOL <= m <= max(x for x, _ in pts) + TOL:
-                return None  # outside the Mach numbers it ran (wave drag: subsonic)
-            cd = interp_mach(self.name, pts, m)
-            v = np.concatenate([wind_to_body(cd, 0.0, 0.0, a, b), np.zeros(3)])
-        force, moment = np.asarray(v[:3], float), np.asarray(v[3:], float)
-        vel = wind_axes(a, b)[0]
+            groups, lost = self._by_altitude(self.mach_points, h)
+            if len(lost):
+                raise DriverError(f"{self.name} has no flight point at altitude {h[lost[0]]:g} m: run it on the "
+                                  "database's flight condition")
+            for key, at in groups:
+                pts = self.mach_points[key]
+                if not pts:
+                    continue  # wave drag: subsonic only
+                lo, hi = min(x for x, _ in pts), max(x for x, _ in pts)
+                at = at[(lo - TOL <= m[at]) & (m[at] <= hi + TOL)]
+                cd = interp_mach(self.name, pts, m[at])
+                v[at, :3], ok[at] = wind_to_body(cd, 0.0, 0.0, a[at], b[at]), True
+        vel = _wind(a, b)[0].T
         if self.use == "drag":
-            force, moment = (force @ vel) * vel, np.zeros(3)
+            v[:, :3] = (v[:, :3] * vel).sum(1)[:, None] * vel
+            v[:, 3:] = 0.0
         elif self.use == "nodrag":
-            force = force - (force @ vel) * vel
-        return force, moment
+            v[:, :3] -= (v[:, :3] * vel).sum(1)[:, None] * vel
+        return v, ok
 
-    def on(self, ref, cond):
-        """Force and moment coefficients over the database reference ``ref`` = (S, b, c, point), about its point,
-        or None where the contribution does not apply."""
-        got = self.body(cond)
-        if got is None:
-            return None
-        force, moment = got
+    def on(self, ref, conds):
+        """(force (k, 3), moment (k, 3) coefficients over the database reference ``ref`` = (S, b, c, point), about
+        its point; zero where it does not apply, applies (k,))."""
+        sel = np.flatnonzero(self.applies(conds["Mach"].to_numpy(float)))
+        v, ok = np.zeros((len(conds), 6)), np.zeros(len(conds), bool)
+        if len(sel):
+            v[sel], ok[sel] = self.body(conds.iloc[sel])
         k, lengths = self.scale * self.sref, np.array([self.bref, self.cref, self.bref])
-        f = k * force  # per dynamic pressure
+        f = k * v[:, :3] * ok[:, None]  # per dynamic pressure
         arm = np.subtract(self.point or ref[3], ref[3])
-        mom = k * moment * lengths + np.cross(arm, f)
+        mom = (k * v[:, 3:] * lengths + np.cross(arm, f)) * ok[:, None]
         S, B, C = ref[0], ref[1], ref[2]
-        return f / S, mom / (S * np.array([B, C, B]))
+        return f / S, mom / (S * np.array([B, C, B])), ok
 
 
 def parse_contributions(path):
@@ -279,8 +304,9 @@ def parse_contributions(path):
 
 
 def coefficients(force, moment, a, b):
+    """CL, CD, CY, Cl, Cm, Cn (k, 6) of body-axis force and moment coefficients (k, 3)."""
     cl, cd, cy = body_to_wind(force, a, b)
-    return [float(v) for v in (cl, cd, cy, -moment[0], moment[1], -moment[2])]
+    return np.column_stack([cl, cd, cy, -moment[..., 0], moment[..., 1], -moment[..., 2]])
 
 
 def column_name(name):
@@ -292,26 +318,26 @@ def centers(work, case, rows, ref, log):
     (x_cp = x_ref - Cm cref / CN; x_ac = x_ref - dCm/dCN cref), in metres."""
     xr, yr, zr = ref[3]
     cref = ref[2]
-    cp = []
-    for k, r in enumerate(rows, start=1):
-        ok = abs(r["CN"]) >= 1e-6
-        cp.append([k, r["Mach"], r["Altitude"], r["AoA"], r["Beta"], xr - r["Cm"] * cref / r["CN"] if ok else xr, yr,
-                   zr, int(ok), r["CN"], r["Cm"]])
-    write_csv(os.path.join(work, case + ".ntvsp.center_of_pressure.csv"),
-              ["Case", "Mach", "Altitude", "AoA", "Beta", "X", "Y", "Z", "Defined", "CN", "Cm"], cp)
-    groups = {}
-    for r in rows:
-        groups.setdefault((r["Mach"], r["Altitude"], r["Beta"]), []).append(r)
-    ac = []
-    for (m, h, b), g in groups.items():
-        slope = ls_slope([r["CN"] for r in g], [r["Cm"] for r in g])
-        if slope is None:
-            continue
-        ac.append([m, h, b, xr - slope * cref, yr, zr, slope])
-    write_csv(os.path.join(work, case + ".ntvsp.aerodynamic_center.csv"),
-              ["Mach", "Altitude", "Beta", "X", "Y", "Z", "dCm_dCN"], ac)
-    if ac:
-        log("aerodynamic centre x: " + ", ".join(f"Mach {r[0]:g} ({r[1]:g} m) beta {r[2]:g}: {r[3]:.3f} m" for r in ac))
+    ok = np.abs(rows["CN"].to_numpy()) >= 1e-6
+    cp = pd.DataFrame({"Case": np.arange(1, len(rows) + 1), "Mach": rows["Mach"], "Altitude": rows["Altitude"],
+                       "AoA": rows["AoA"], "Beta": rows["Beta"],
+                       "X": np.where(ok, xr - rows["Cm"] * cref / np.where(ok, rows["CN"], 1.0), xr), "Y": yr, "Z": zr,
+                       "Defined": ok.astype(int), "CN": rows["CN"], "Cm": rows["Cm"]})
+    write_table(os.path.join(work, case + ".ntvsp.center_of_pressure.csv"), cp)
+    # least-squares dCm/dCN per sweep (left out with fewer than two distinct CN)
+    keys = ["Mach", "Altitude", "Beta"]
+    by = rows.groupby(keys, sort=False)
+    dn, dm = rows["CN"] - by["CN"].transform("mean"), rows["Cm"] - by["Cm"].transform("mean")
+    sums = pd.DataFrame({"sxx": dn * dn, "sxy": dn * dm, "n": 1, **{k: rows[k] for k in keys}})
+    sums = sums.groupby(keys, sort=False).sum()
+    sums = sums[(sums["n"] >= 2) & (sums["sxx"] >= 1e-12)].reset_index()
+    slope = sums["sxy"] / sums["sxx"]
+    ac = pd.DataFrame({"Mach": sums["Mach"], "Altitude": sums["Altitude"], "Beta": sums["Beta"], "X": xr - slope * cref,
+                       "Y": yr, "Z": zr, "dCm_dCN": slope})
+    write_table(os.path.join(work, case + ".ntvsp.aerodynamic_center.csv"), ac)
+    if len(ac):
+        log("aerodynamic centre x: " + ", ".join(f"Mach {r.Mach:g} ({r.Altitude:g} m) beta {r.Beta:g}: {r.X:.3f} m"
+                                                 for r in ac.itertuples()))
 
 
 def contributions(found, log):
@@ -328,28 +354,26 @@ def contributions(found, log):
 
 
 def evaluate(flight, parts, names, log):
-    """One dict per flight condition: Mach, Altitude, AoA, Beta, the six totals, CA, CN, and ``parts`` (name -> its
-    six coefficients, zero where it does not apply)."""
-    ref, used, out = flight.ref, {}, []
-    for cond in flight.conditions:
-        m, h, a, b = cond["Mach"], cond["Altitude"], cond["AoA"], cond["Beta"]
-        tf, tm, own = np.zeros(3), np.zeros(3), {}
-        for p, n in zip(parts, names):
-            got = p.on(ref, cond) if p.applies(m) else None
-            if got is None:
-                own[n] = [0.0] * 6
-                continue
-            f, mo = got
-            if n not in used.setdefault((m, h), []):
-                used[(m, h)].append(n)
-            tf, tm = tf + f, tm + mo
-            own[n] = coefficients(f, mo, a, b)
-        out.append(dict(zip(COEFFICIENTS, coefficients(tf, tm, a, b)), Mach=m, Altitude=h, AoA=a, Beta=b,
-                        CA=float(tf[0]), CN=float(tf[2]), parts=own))
-    for p in flight.points:
-        key = next((k for k in used if same(k[0], p["Mach"]) and abs(k[1] - p["Altitude"]) <= ALT_TOL), None)
-        log(f"Mach {p['Mach']:g} at {p['Altitude']:g} m: " + (", ".join(used[key]) if key else "no contribution applies"))
-    return out
+    """(totals, parts): totals a DataFrame per flight condition of Mach, Altitude, AoA, Beta, the six totals, CA, CN;
+    parts name -> its six coefficients (k, 6), zero where it does not apply."""
+    conds = flight.table
+    a, b = conds["AoA"].to_numpy(float), conds["Beta"].to_numpy(float)
+    tf, tm, own, used = np.zeros((len(conds), 3)), np.zeros((len(conds), 3)), {}, []
+    for p, n in zip(parts, names):
+        f, mo, ok = p.on(flight.ref, conds)
+        tf, tm = tf + f, tm + mo
+        own[n] = coefficients(f, mo, a, b)
+        used.append(ok)
+    out = conds[["Mach", "Altitude", "AoA", "Beta"]].copy()
+    for k, v in zip(COEFFICIENTS, coefficients(tf, tm, a, b).T):
+        out[k] = v
+    out["CA"], out["CN"] = tf[:, 0], tf[:, 2]
+    for pt in flight.points:
+        at = (np.abs(conds["Mach"].to_numpy() - pt["Mach"]) <= TOL * max(1.0, abs(pt["Mach"]))) & \
+            (np.abs(conds["Altitude"].to_numpy() - pt["Altitude"]) <= ALT_TOL)
+        which = [n for n, ok in zip(names, used) if (ok & at).any()]
+        log(f"Mach {pt['Mach']:g} at {pt['Altitude']:g} m: " + (", ".join(which) or "no contribution applies"))
+    return out.reset_index(drop=True), own
 
 
 def main(settings_path):
@@ -374,13 +398,14 @@ def main(settings_path):
         raise DriverError(f"{len(variables)} variable names but {len(values)} values")
     header = variables + ["Mach", "Altitude", "AoA", "Beta"] + list(COEFFICIENTS) + ["L_over_D", "CA", "CN"] + \
         [f"{c}_{n}" for n in names for c in COEFFICIENTS]
-    rows = evaluate(flight, parts, names, log)
-    table = []
-    for r in rows:
-        tot = [r[c] for c in COEFFICIENTS]
-        table.append(values + [r["Mach"], r["Altitude"], r["AoA"], r["Beta"]] + tot
-                     + [tot[0] / tot[1] if tot[1] else 0.0, r["CA"], r["CN"]] + [v for n in names for v in r["parts"][n]])
-    write_csv(os.path.join(work, case + ".ntvsp.database.csv"), header, table)
+    rows, own = evaluate(flight, parts, names, log)
+    table = pd.DataFrame({v: np.full(len(rows), x) for v, x in zip(variables, values)})
+    table = pd.concat([table, rows[["Mach", "Altitude", "AoA", "Beta", *COEFFICIENTS]]], axis=1)
+    table["L_over_D"] = np.where(rows["CD"] != 0.0, rows["CL"] / rows["CD"].where(rows["CD"] != 0.0, 1.0), 0.0)
+    table["CA"], table["CN"] = rows["CA"], rows["CN"]
+    table = pd.concat([table, pd.DataFrame(np.hstack([own[n] for n in names]))], axis=1)
+    table.columns = header
+    write_table(os.path.join(work, case + ".ntvsp.database.csv"), table)
     log(f"database: {len(table)} rows, columns {', '.join(header)}")
     centers(work, case, rows, ref, log)
 
@@ -392,11 +417,7 @@ def main(settings_path):
                 old = next(csv.reader(f), [])
             if old != header:
                 raise DriverError(f"{target} has other columns ({', '.join(old)}); append to a new file")
-        with open(target, "a", newline="", encoding="utf-8") as f:
-            w = csv.writer(f)
-            if new:
-                w.writerow(header)
-            w.writerows(table)
+        write_table(target, table, append=not new)
         log(f"appended {len(table)} rows to {target}")
     log("done")
     log.close()

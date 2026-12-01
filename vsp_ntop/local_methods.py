@@ -6,27 +6,31 @@ import numpy as np
 SEPARATION = (np.radians(30.0), np.radians(60.0))
 
 
+def _shock_x(mach, gamma):
+    """x = M^2 sin^2(beta) - 1 of the detachment shock (closed form), and tan(theta) against x."""
+    m2 = mach * mach
+    s2 = ((gamma + 1.0) * m2 - 4.0 + np.sqrt((gamma + 1.0) * ((gamma + 1.0) * m2 * m2 + 8.0 * (gamma - 1.0) * m2 + 16.0)))         / (4.0 * gamma * m2)
+    return m2 * s2 - 1.0, lambda x: 2.0 * x * np.sqrt((m2 - 1.0 - x) / (1.0 + x)) / (m2 * (gamma + 1.0) - 2.0 * x)
+
+
 def max_deflection(mach, gamma=1.4):
-    """Largest wedge angle with an attached shock (radians): the maximum over the shock angle of the theta-beta-M
-    relation, tan theta = 2 cot beta (M^2 sin^2 beta - 1) / (M^2 (gamma + cos 2 beta) + 2)."""
-    mu = np.arcsin(1.0 / mach)
-    beta = np.linspace(mu, 0.5 * np.pi, 20001)
-    th = np.arctan(2.0 / np.tan(beta) * (mach**2 * np.sin(beta) ** 2 - 1.0) / (mach**2 * (gamma + np.cos(2 * beta)) + 2))
-    return float(th.max())
+    """Largest wedge angle with an attached shock (radians)."""
+    x, tan_theta = _shock_x(mach, gamma)
+    return float(np.arctan(tan_theta(x)))
 
 
 def oblique_shock_cp(delta, mach, gamma=1.4):
-    """Cp behind the weak oblique shock of deflection ``delta`` (array, radians, 0 <= delta <= delta_max)."""
-    d = np.clip(delta, 1e-10, None)
-    m2 = mach * mach
-    a = 1.0 + 0.5 * (gamma - 1.0) * m2
-    t = np.tan(d)
-    lam = np.sqrt(np.maximum((m2 - 1.0) ** 2 - 3.0 * a * (1.0 + 0.5 * (gamma + 1.0) * m2) * t * t, 0.0))
-    chi = ((m2 - 1.0) ** 3 - 9.0 * a * (a + 0.25 * (gamma + 1.0) * m2 * m2) * t * t) / np.maximum(lam**3, 1e-300)
-    tan_beta = (m2 - 1.0 + 2.0 * lam * np.cos((4.0 * np.pi + np.arccos(np.clip(chi, -1.0, 1.0))) / 3.0)) / (3.0 * a * t)
-    beta = np.arctan(tan_beta)
-    p21 = 1.0 + 2.0 * gamma / (gamma + 1.0) * (m2 * np.sin(beta) ** 2 - 1.0)
-    return 2.0 / (gamma * m2) * (p21 - 1.0)
+    """Cp behind the weak oblique shock of deflection ``delta`` (array, radians, 0 <= delta <= delta_max): bisection
+    on x = M^2 sin^2(beta) - 1 (tan theta rises with x up to detachment), Cp = 4 x / ((gamma + 1) M^2). Exact down to
+    delta = 0, where the closed-form cubic root cancels."""
+    x_max, tan_theta = _shock_x(mach, gamma)
+    target = np.tan(np.clip(delta, 0.0, None))
+    lo, hi = np.zeros_like(target), np.full_like(target, x_max)
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        low = tan_theta(mid) < target
+        lo, hi = np.where(low, mid, lo), np.where(low, hi, mid)
+    return 4.0 * (0.5 * (lo + hi)) / ((gamma + 1.0) * mach * mach)
 
 
 def prandtl_meyer(m, gamma=1.4):

@@ -8,7 +8,7 @@ Four finned bodies (cone nose, 20 mm tube, four plate fins). A, B, C train, D is
 |---|---|---|---|---|
 | CL | 0.7 Fin_Wedge, 0.06 Fin_Wedge x Mach, 1.1 Body_Slender, 0.25 Body_Cone | 0.329 Body_Cone, 0.0662 Body_Cone x Mach, 0.174 Body_Slender, 0.0343 Body_Slender x alpha, -0.0313 Body_Slender x Mach, 0.559 Fin_Wedge, 0.143 Fin_Wedge x Mach, 0.229 Base x alpha | 0.0107 | 1.11 |
 | CD | 1 Fin_Wedge, 0.95 Body_Cone, 0.9 Base, 0.12 offset | 0.922 Body_Cone, 0.0155 Body_Slender x Mach, 1.04 Fin_Wedge, -0.00731 Fin_Wedge x Mach, 1.09 Base, 0.285 Base x Mach, 0.00853 offset x Mach | 0.00568 | 0.748 |
-| Cm | 0.7 Fin_Wedge, 0.06 Fin_Wedge x Mach, 1.1 Body_Slender, 0.25 Body_Cone | 0.308 Body_Cone, -0.0221 Body_Cone x Mach, 1.13 Body_Slender, 0.715 Fin_Wedge, -0.00031 Fin_Wedge x alpha, 0.0607 Fin_Wedge x Mach, 0.00343 offset | 0.00672 | 0.552 |
+| Cm | 0.7 Fin_Wedge, 0.06 Fin_Wedge x Mach, 1.1 Body_Slender, 0.25 Body_Cone | 0.308 Body_Cone, -0.0221 Body_Cone x Mach, 1.13 Body_Slender, 0.715 Fin_Wedge, -0.000309 Fin_Wedge x alpha, 0.0607 Fin_Wedge x Mach, 0.00343 offset | 0.00672 | 0.552 |
 
 Held-out D (truth without noise, Mach 2 to 4.5, alpha 0 to 15): RMS error
 

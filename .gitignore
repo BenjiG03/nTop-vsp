@@ -17,3 +17,5 @@ __pycache__/
 
 # Local block generator and scratch
 /build/
+
+.venv/

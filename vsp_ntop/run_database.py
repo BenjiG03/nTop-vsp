@@ -314,6 +314,44 @@ def centers(work, case, rows, ref, log):
         log("aerodynamic centre x: " + ", ".join(f"Mach {r[0]:g} ({r[1]:g} m) beta {r[2]:g}: {r[3]:.3f} m" for r in ac))
 
 
+def contributions(found, log):
+    """(parts, column names) of parsed contribution dicts."""
+    parts = [Contribution(c, log) for c in found]
+    if not parts:
+        raise DriverError("no contributions connected")
+    names, seen = [], {}
+    for p in parts:
+        n = column_name(p.name)
+        seen[n] = seen.get(n, 0) + 1
+        names.append(n if seen[n] == 1 else f"{n}_{seen[n]}")
+    return parts, names
+
+
+def evaluate(flight, parts, names, log):
+    """One dict per flight condition: Mach, Altitude, AoA, Beta, the six totals, CA, CN, and ``parts`` (name -> its
+    six coefficients, zero where it does not apply)."""
+    ref, used, out = flight.ref, {}, []
+    for cond in flight.conditions:
+        m, h, a, b = cond["Mach"], cond["Altitude"], cond["AoA"], cond["Beta"]
+        tf, tm, own = np.zeros(3), np.zeros(3), {}
+        for p, n in zip(parts, names):
+            got = p.on(ref, cond) if p.applies(m) else None
+            if got is None:
+                own[n] = [0.0] * 6
+                continue
+            f, mo = got
+            if n not in used.setdefault((m, h), []):
+                used[(m, h)].append(n)
+            tf, tm = tf + f, tm + mo
+            own[n] = coefficients(f, mo, a, b)
+        out.append(dict(zip(COEFFICIENTS, coefficients(tf, tm, a, b)), Mach=m, Altitude=h, AoA=a, Beta=b,
+                        CA=float(tf[0]), CN=float(tf[2]), parts=own))
+    for p in flight.points:
+        key = next((k for k in used if same(k[0], p["Mach"]) and abs(k[1] - p["Altitude"]) <= ALT_TOL), None)
+        log(f"Mach {p['Mach']:g} at {p['Altitude']:g} m: " + (", ".join(used[key]) if key else "no contribution applies"))
+    return out
+
+
 def main(settings_path):
     s = Settings(settings_path)
     work, case = os.path.abspath(s.text("work_dir")), s.text("case")
@@ -325,16 +363,8 @@ def main(settings_path):
     if len(found) != expected:
         raise DriverError(f"Contributions has {expected} items but {len(found)} are contributions: connect outputs of "
                           "Aero Contribution (VSP) or the per-source contribution blocks, not the analyses themselves")
-    parts = [Contribution(c, log) for c in found]
-    if not parts:
-        raise DriverError("no contributions connected")
-    names, seen = [], {}
-    for p in parts:
-        n = column_name(p.name)
-        seen[n] = seen.get(n, 0) + 1
-        names.append(n if seen[n] == 1 else f"{n}_{seen[n]}")
+    parts, names = contributions(found, log)
     ref = flight.ref
-    conds = flight.conditions
     log(f"database: {flight.describe()}; Sref {ref[0]:g} m^2, bref {ref[1]:g} m, cref {ref[2]:g} m, moments about "
         f"({ref[3][0]:g}, {ref[3][1]:g}, {ref[3][2]:g}) m")
 
@@ -344,26 +374,12 @@ def main(settings_path):
         raise DriverError(f"{len(variables)} variable names but {len(values)} values")
     header = variables + ["Mach", "Altitude", "AoA", "Beta"] + list(COEFFICIENTS) + ["L_over_D", "CA", "CN"] + \
         [f"{c}_{n}" for n in names for c in COEFFICIENTS]
-    rows, table, used = [], [], {}
-    for cond in conds:
-        m, h, a, b = cond["Mach"], cond["Altitude"], cond["AoA"], cond["Beta"]
-        tf, tm, own = np.zeros(3), np.zeros(3), []
-        for p, n in zip(parts, names):
-            got = p.on(ref, cond) if p.applies(m) else None
-            if got is None:
-                own += [0.0] * 6
-                continue
-            f, mo = got
-            used.setdefault((m, h), []).append(n) if n not in used.get((m, h), []) else None
-            tf, tm = tf + f, tm + mo
-            own += coefficients(f, mo, a, b)
-        tot = coefficients(tf, tm, a, b)
-        rows.append(dict(zip(COEFFICIENTS, tot), Mach=m, Altitude=h, AoA=a, Beta=b, CA=float(tf[0]), CN=float(tf[2])))
-        table.append(values + [m, h, a, b] + tot + [tot[0] / tot[1] if tot[1] else 0.0, float(tf[0]), float(tf[2])]
-                     + own)
-    for p in flight.points:
-        key = next((k for k in used if same(k[0], p["Mach"]) and abs(k[1] - p["Altitude"]) <= ALT_TOL), None)
-        log(f"Mach {p['Mach']:g} at {p['Altitude']:g} m: " + (", ".join(used[key]) if key else "no contribution applies"))
+    rows = evaluate(flight, parts, names, log)
+    table = []
+    for r in rows:
+        tot = [r[c] for c in COEFFICIENTS]
+        table.append(values + [r["Mach"], r["Altitude"], r["AoA"], r["Beta"]] + tot
+                     + [tot[0] / tot[1] if tot[1] else 0.0, r["CA"], r["CN"]] + [v for n in names for v in r["parts"][n]])
     write_csv(os.path.join(work, case + ".ntvsp.database.csv"), header, table)
     log(f"database: {len(table)} rows, columns {', '.join(header)}")
     centers(work, case, rows, ref, log)

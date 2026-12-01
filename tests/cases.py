@@ -30,3 +30,16 @@ FAKE_JUMP = ((0.0, 0.0, 0.0, 0.0), (0.01, 0.0, 0.0, 100.0), (0.0, 0.02, 0.0, -50
 REFERENCE_PRESSURE = 1000.0  # Pa
 FIELD_CASE = 2  # Mach 3, alpha 10
 FIELD_POINTS_MM = ((-50.0, 0.0, 0.0), (0.0, 0.0, -50.0), (0.0, 0.0, 50.0), (0.0, -50.0, 0.0))
+
+# Aero Fit on the plate: a synthetic reference (body axes, its own column names) mixing the tangent wedge and
+# Newtonian normal forces, on a grid holding every flight condition
+FIT_TABLE = "plate_cfd.csv"
+FIT_WEIGHTS = {"Wedge": 0.9, "Newtonian": 0.1}
+FIT_GRID = ((3.0, 5.0, 8.0, 10.0), tuple(range(0, 35, 5)))  # attached shocks only
+FIT_ALIASES = ("Mach = M", "AoA = alpha_rad * 57.29577951308232", "CA = Axial; CN = Normal")
+BASE_AREA = 2e-4  # m^2
+BASE_CENTER_MM = (100.0, 0.0, -1.0)
+# External Force: examples/external_force_template.py, copied to the run folder as INLET_TOOL
+INLET_TOOL = "inlet_tool.py"
+INLET_PARAMS = (("capture_area_m2", 0.001), ("design_mach", 5.0))
+INLET_POINT_MM = (50.0, 0.0, 10.0)

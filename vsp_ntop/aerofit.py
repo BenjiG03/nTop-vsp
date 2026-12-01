@@ -1,0 +1,242 @@
+"""Linear recipes over aero methods: each coefficient C = sum over terms of weight x basis(Mach, alpha) x C_method
+(an offset term has no method: weight x basis)."""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+
+import numpy as np
+from scipy.optimize import nnls
+
+from .common import DriverError
+
+COEFFICIENTS = ("CL", "CD", "CY", "Cl", "Cm", "Cn")
+BASIS = ("1", "alpha", "alpha^2", "Mach", "Mach^2", "sqrt(Mach^2-1)")  # alpha in degrees
+REGRESSIONS = ("least_squares", "ridge", "lasso", "stepwise")
+STRENGTHS = np.logspace(-6, 1, 36)  # relative regularization strengths searched by cross-validation
+PARSIMONY = 0.01  # stepwise keeps the fewest terms within 1% of the best cross-validated error
+FORMAT = "ntvsp-aero-fit"
+
+
+def basis(name, mach, alpha):
+    mach, alpha = np.asarray(mach, float), np.asarray(alpha, float)
+    if name == "1":
+        return np.ones_like(mach)
+    if name == "alpha":
+        return alpha
+    if name == "alpha^2":
+        return alpha**2
+    if name == "Mach":
+        return mach
+    if name == "Mach^2":
+        return mach**2
+    if name == "sqrt(Mach^2-1)":
+        return np.sqrt(np.maximum(mach**2 - 1.0, 0.0))  # 0 subsonic
+    raise DriverError(f"unknown basis function {name}: expected one of {', '.join(BASIS)}")
+
+
+@dataclass
+class Term:
+    method: str | None  # None: an offset term
+    basis: str
+    weight: float = 0.0
+
+    def label(self):
+        b = "" if self.basis == "1" else self.basis
+        if self.method is None:
+            return "offset" + (f" x {b}" if b else "")
+        return self.method + (f" x {b}" if b else "")
+
+
+def design(values, j, mach, alpha, methods, bases, offsets):
+    """Columns basis x method coefficient ``j`` (methods with nonzero values only), then offsets: (X, terms)."""
+    cols, terms = [], []
+    for m in methods:
+        v = values[m][:, j]
+        if not np.any(v):
+            continue
+        for b in bases:
+            cols.append(basis(b, mach, alpha) * v)
+            terms.append(Term(m, b))
+    if offsets:
+        for b in bases:
+            cols.append(basis(b, mach, alpha))
+            terms.append(Term(None, b))
+    keep = [i for i, c in enumerate(cols) if np.any(c)]
+    X = np.column_stack([cols[i] for i in keep]) if keep else np.zeros((len(mach), 0))
+    return X, [terms[i] for i in keep]
+
+
+def folds(groups, mode, k=5):
+    """(train, test) index pairs: one per group (leave one configuration out) or k shuffled folds."""
+    groups = np.asarray(groups)
+    n = len(groups)
+    labels = list(dict.fromkeys(groups.tolist()))
+    if mode == "configuration" and len(labels) >= 2:
+        return [(np.flatnonzero(groups != g), np.flatnonzero(groups == g)) for g in labels]
+    order = np.random.default_rng(0).permutation(n)
+    parts = np.array_split(order, min(k, n))
+    return [(np.setdiff1d(order, p), np.sort(p)) for p in parts if len(p)]
+
+
+def metrics(y, p):
+    r = np.asarray(p) - np.asarray(y)
+    ss = np.sum((y - np.mean(y)) ** 2)
+    return {"rmse": float(np.sqrt(np.mean(r**2))), "max_error": float(np.max(np.abs(r))),
+            "r2": float(1.0 - np.sum(r**2) / ss) if ss > 0 else float("nan")}
+
+
+# --- solvers on scaled columns
+
+def _lsq(X, y, positive):
+    if X.shape[1] == 0:
+        return np.zeros(0)
+    if positive:
+        return nnls(X, y, maxiter=50 * X.shape[1] + 100)[0]
+    return np.linalg.lstsq(X, y, rcond=None)[0]
+
+
+def _ridge(X, y, strength, positive):
+    if positive:
+        from sklearn.linear_model import Ridge
+        return Ridge(alpha=strength * len(y), fit_intercept=False, positive=True).fit(X, y).coef_
+    k = X.shape[1]
+    return np.linalg.solve(X.T @ X + strength * len(y) * np.eye(k), X.T @ y)
+
+
+def _lasso(X, y, strength, positive):
+    from sklearn.linear_model import Lasso
+    return Lasso(alpha=strength, fit_intercept=False, positive=positive, max_iter=100000, tol=1e-10).fit(X, y).coef_
+
+
+def _oof(X, y, splits, solve):
+    """Out-of-fold predictions."""
+    p = np.zeros_like(y)
+    for train, test in splits:
+        p[test] = X[test] @ solve(X[train], y[train])
+    return p
+
+
+@dataclass
+class Fit:
+    terms: list
+    fitted: np.ndarray  # predictions on the training rows
+    cross_validated: np.ndarray  # out-of-fold predictions with the chosen terms and strength
+    path: dict  # the selection: x (strengths or term counts), cv and train errors, chosen x
+    note: str = ""
+
+
+def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms=0, positive=False):
+    """Weights of ``terms`` for ``y`` ~ X w, chosen as the regression asks; errors are RMS in units of y."""
+    if regression not in REGRESSIONS:
+        raise DriverError(f"regression = {regression}: expected one of {', '.join(REGRESSIONS)}")
+    n, k = X.shape
+    scale = np.sqrt(np.mean(X**2, axis=0)) if k else np.ones(0)
+    scale[scale == 0] = 1.0
+    ys = float(np.sqrt(np.mean(y**2))) or 1.0
+    Xs, yy = X / scale, y / ys
+    note, path = "", {}
+
+    def rms(p):
+        return float(np.sqrt(np.mean((p - yy) ** 2))) * ys
+
+    if regression in ("ridge", "lasso"):
+        grid = [strength] if strength > 0 else list(STRENGTHS)
+        solve_at = (lambda s: lambda A, b: _ridge(A, b, s, positive)) if regression == "ridge" else \
+            (lambda s: lambda A, b: _lasso(A, b, s, positive))
+        rows = []
+        for s in grid:
+            w = solve_at(s)(Xs, yy)
+            nnz = int(np.sum(np.abs(w) > 1e-12))
+            rows.append((s, rms(_oof(Xs, yy, splits, solve_at(s))), rms(Xs @ w), nnz, w))
+        allowed = [r for r in rows if not max_terms or regression == "ridge" or r[3] <= max_terms] or rows[-1:]
+        best = min(allowed, key=lambda r: r[1])
+        if max_terms and regression == "ridge":
+            note = "Max Terms does not apply to ridge (it keeps every term)"
+        w, chosen = best[4], best[0]
+        oof = _oof(Xs, yy, splits, solve_at(chosen))
+        path = {"x": [r[0] for r in rows], "cv": [r[1] for r in rows], "train": [r[2] for r in rows],
+                "terms": [r[3] for r in rows], "chosen": chosen, "kind": "strength"}
+    elif regression == "stepwise":
+        chosen_cols, rows, left = [], [(0, rms(np.zeros(n)), rms(np.zeros(n)), None)], list(range(k))
+        limit = min(max_terms or k, k)
+        steps = [list(chosen_cols)]
+        while left and len(chosen_cols) < limit:
+            score = []
+            for c in left:
+                cols = chosen_cols + [c]
+                score.append(rms(_oof(Xs[:, cols], yy, splits, lambda A, b: _lsq(A, b, positive))))
+            c = left[int(np.argmin(score))]
+            chosen_cols.append(c)
+            left.remove(c)
+            w = _lsq(Xs[:, chosen_cols], yy, positive)
+            rows.append((len(chosen_cols), min(score), rms(Xs[:, chosen_cols] @ w), terms[c].label()))
+            steps.append(list(chosen_cols))
+        best = min(r[1] for r in rows)
+        size = next(r[0] for r in rows if r[1] <= best * (1.0 + PARSIMONY) + 1e-9 * ys)  # floor: round-off
+        cols = steps[size]
+        w = np.zeros(k)
+        if cols:
+            w[cols] = _lsq(Xs[:, cols], yy, positive)
+        oof = _oof(Xs[:, cols], yy, splits, lambda A, b: _lsq(A, b, positive)) if cols else np.zeros(n)
+        path = {"x": [r[0] for r in rows], "cv": [r[1] for r in rows], "train": [r[2] for r in rows],
+                "added": [r[3] for r in rows], "chosen": size, "kind": "terms"}
+    else:
+        w = _lsq(Xs, yy, positive)
+        oof = _oof(Xs, yy, splits, lambda A, b: _lsq(A, b, positive))
+        if max_terms:
+            note = "Max Terms applies to stepwise and lasso only"
+        if k and np.linalg.cond(Xs) > 1e8:
+            note = (note + "; " if note else "") + "nearly collinear terms: the weights are not unique (try ridge or stepwise)"
+    weights = w / scale * ys
+    out = [Term(t.method, t.basis, float(v)) for t, v in zip(terms, weights) if abs(v) > 0.0]
+    return Fit(out, X @ weights, oof * ys, path, note)
+
+
+# --- recipes
+
+def predict(terms, values, mach, alpha, j):
+    """sum of weight x basis x method value (column ``j``) over ``terms``."""
+    out = np.zeros(len(mach))
+    for t in terms:
+        b = basis(t.basis, mach, alpha)
+        out += t.weight * b * (1.0 if t.method is None else values[t.method][:, j])
+    return out
+
+
+def save_recipe(path, recipe):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(recipe, f, indent=1)
+
+
+def recipe(fits, methods, training, settings):
+    """The recipe document: per fitted coefficient its terms and errors; other coefficients are the plain sum of the
+    methods."""
+    return {"format": FORMAT, "version": 1, "alpha_unit": "deg", "basis": list(BASIS), "methods": list(methods),
+            "coefficients": {c: {"terms": [asdict(t) for t in f["fit"].terms], "errors": f["errors"]}
+                             for c, f in fits.items()},
+            "other_coefficients": "sum of the methods", "training": training, "settings": settings}
+
+
+def load_recipe(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            r = json.load(f)
+    except (OSError, ValueError) as e:
+        raise DriverError(f"recipe {path}: {e}")
+    if r.get("format") != FORMAT:
+        raise DriverError(f"{path} is not an Aero Fit recipe")
+    r["terms"] = {c: [Term(**t) for t in v["terms"]] for c, v in r["coefficients"].items()}
+    return r
+
+
+def apply(r, values, mach, alpha):
+    """(n, 6) CL, CD, CY, Cl, Cm, Cn by the recipe; coefficients it does not fit are the sum of every method."""
+    n = len(mach)
+    out = np.zeros((n, 6))
+    for j, c in enumerate(COEFFICIENTS):
+        if c in r["terms"]:
+            out[:, j] = predict(r["terms"][c], values, mach, alpha, j)
+        else:
+            out[:, j] = sum((v[:, j] for v in values.values()), np.zeros(n))
+    return out

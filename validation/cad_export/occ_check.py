@@ -1,7 +1,7 @@
 """Read a STEP file with OpenCASCADE (gmsh) and report what it finds: solids, shells, faces, volume, area, and
 optionally the distance from given points to the CAD surface.
 
-    dev/venv/Scripts/python.exe validation/cad_export/occ_check.py file.stp [points.npy]
+    .venv/Scripts/python.exe validation/cad_export/occ_check.py file.stp [points.npy]   (needs pip install gmsh)
 """
 import sys
 import numpy as np

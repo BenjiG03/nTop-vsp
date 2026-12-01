@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import shutil
 import sys
 
 import pytest
@@ -16,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from cases import *  # noqa: E402,F401,F403
-from cases import CASES, FAKE_JUMP  # noqa: E402
+from analytic import plate_reference  # noqa: E402
+from cases import CASES, FAKE_JUMP, FIT_GRID, FIT_TABLE, FIT_WEIGHTS, INLET_TOOL, PLATE, SREF  # noqa: E402
 from vsp_ntop.ntopcl import NTOPCL, run_notebook  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
@@ -40,7 +42,8 @@ def _read(path):
 def _clean():
     os.makedirs(WORK, exist_ok=True)
     for f in os.listdir(WORK):
-        os.remove(os.path.join(WORK, f))
+        p = os.path.join(WORK, f)
+        shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
 
 
 @pytest.fixture(scope="session")
@@ -52,6 +55,9 @@ def results():
     _clean()
     with open(os.path.join(WORK, "fake.ntvsp.pressure_jump.1.csv"), "w") as f:
         f.writelines(",".join(repr(v) for v in row) + "\n" for row in FAKE_JUMP)
+    plate_reference(os.path.join(WORK, FIT_TABLE), FIT_WEIGHTS, FIT_GRID, PLATE[0] * PLATE[1] / SREF,
+                    PLATE[1] * PLATE[2] / SREF)
+    shutil.copy(os.path.join(ROOT, "examples", "external_force_template.py"), os.path.join(WORK, INLET_TOOL))
     log = run()
     if "Could not login" in log:
         pytest.skip("ntopcl could not log in: sign in to the nTop app first")

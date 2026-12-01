@@ -28,7 +28,7 @@ ANGLE = {"angle": 1}
 FULL_TURN = 2.0 * math.pi
 NTOPCL = r"C:\Program Files\nTopology\nTopology\ntopcl.exe"
 RUNS = os.path.join(ROOT, "runs", "rasaero")
-PYTHON = os.path.join(ROOT, "dev", "venv", "Scripts", "python.exe")
+PYTHON = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
 VSP = os.path.join(ROOT, "OpenVSP-3.56.0-win64")
 R = Rocket()
 

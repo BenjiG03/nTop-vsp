@@ -9,6 +9,8 @@ chord and moment point):
   Correction**.
 
 **Aero Database (VSP)** sums any mix of them, each over its own Mach range, into a six-degree-of-freedom database.
+**Aero Fit (VSP)** weights the methods against reference tables (CFD, test data) by linear regression and returns a
+recipe for new configurations.
 **Center of Pressure (VSP)** and **Polar Plot (VSP)** read it. Because the geometry stays parametric in nTop, its
 inputs can be database variables too: `examples/x59_doe.py` runs a design of experiments over an X-59-style wing.
 
@@ -40,10 +42,14 @@ Viscous Correction are pure nTop block graphs.
 ## Setup
 
 1. Unpack OpenVSP 3.56 (Windows 64-bit).
-2. `pip install -e .` into a Python 3.8+ (installs `ambiance`, matplotlib and numpy; `.[test]` adds pytest and
-   scipy). A conda Python works without activating its environment.
+2. A plain virtual environment (no conda), from `requirements.txt`:
+   ```
+   python -m venv .venv
+   .venv/Scripts/python -m pip install uv
+   .venv/Scripts/uv pip install -r requirements.txt --python .venv/Scripts/python.exe
+   ```
 3. Set, then restart nTop:
-   - `NTOP_PYTHON_PATH`: that Python's executable;
+   - `NTOP_PYTHON_PATH`: `.venv/Scripts/python.exe`;
    - `VSP_PATH`: the folder with `vspscript.exe` and `vspaero.exe`;
    - `RASAERO_PATH` (RASAero II only): the folder with `RASAero II.exe` (free from rasaero.com, not redistributable).
 
@@ -82,6 +88,12 @@ Command blocks.
 | Viscous Correction (VSP) | results path | skin friction at every condition, in nTop |
 | Aero Coefficients (VSP) | results path | six coefficient lists from anywhere |
 | Aero Contribution (VSP) and its wrappers | text | one analysis's share of the database: Use, Mach range, Scale |
+| Base Drag Contribution (VSP) | text | base pressure law times a given base area, as a contribution |
+| External Force Contribution (VSP) | text | your Python tool's force along a declared line of action |
+| Reference Aero Table (VSP) | results path | a reference table with column aliases, as a coefficient table |
+| Aero Fit Case (VSP) | text | one configuration: reference, methods (flight condition + contributions, or a database) |
+| Aero Fit (VSP) | recipe path | method weights against the references; metrics and charts |
+| Apply Aero Fit (VSP) | results path | a recipe on one configuration's methods |
 | Aero Database (VSP) | results path | sums contributions at every condition; design variables; DOE file |
 | Aero Database Coefficient / Table (VSP) | list of reals / table | one column, or the whole database |
 | Center of Pressure (VSP) | list of points | centres of pressure, or each alpha sweep's aerodynamic centre |
@@ -237,15 +249,63 @@ runs, control surfaces, `-fem` and `-interrogate`, other atmospheres, excrescenc
 Drag's default turbulent Cf is Roughness Schlichting Avg Compressible: OpenVSP 3.56's "Schlichting Compressible"
 applies no Mach correction.
 
+## Aero fit
+
+Which mix of methods matches the reference data? For each fitted coefficient C (CL, CD, CY in wind axes; Cl, Cm, Cn
+in body-axis signs):
+
+C = Σ w · basis(Mach, α) · C_method, basis ∈ {1, α (deg), α², Mach, Mach², √(Mach²−1) (0 subsonic)}
+
+summed over the switched-on basis functions and every method that gives C. **Offset Terms** add the basis alone.
+Weights need not sum to 1.
+
+1. **Reference Aero Table (VSP)**: one configuration's table on a structured grid, with **Aliases**
+   (`CL = Lift_Coefficient`, `AoA = alpha_rad * 57.29578`) and its own reference and moment point. CA and CN become CL
+   and CD. Missing coefficients are not fitted.
+2. **Aero Fit Case (VSP)**: the reference and the methods, either contributions on a Flight Condition or a pre-run
+   Aero Database. The contribution **Name** identifies a method across configurations (absent: zero).
+3. **Aero Fit (VSP)**: the reference is interpolated (multilinear) to each flight condition inside its grid and moved
+   to the flight condition's reference. Regression: Least Squares, Ridge, Lasso or Forward Stepwise (fewest terms
+   within 1% of the best cross-validated error); **Max Terms**, **Nonnegative Weights**; cross-validation leaves one
+   configuration out (or 5 folds of points). Writes `<case>.ntvsp.recipe.json` (the output), `.fit_terms.csv`,
+   `.fit_metrics.csv` (fit, cross-validated, sum of methods, each method alone), `.fit_points.csv` and
+   `<case>_charts/` (summary, parity, curves against α, term sizes, selection path).
+4. **Apply Aero Fit (VSP)**: the recipe on a configuration's methods (same Names); unfitted coefficients are the plain
+   sum. Writes a coefficient table for Coefficients Contribution. Conditions outside the training range are logged.
+
+Moment weights hold for moments about comparable points. Study: `validation/aero_fit/REPORT.md`, example notebook
+`examples/Aero Fit.ntop`.
+
+**Base Drag Contribution (VSP)**: CA = −Cp_base A_base / Sref along x at the **Base Center**; A_base is an input.
+Cp_base: Fleeman (−0.12 − 0.13 M² subsonic, −0.25/M supersonic, power off), Gabeaud (−1/M²), vacuum (−2/(γM²)), or a
+Mach table.
+
+## Your own force tools
+
+**External Force Contribution (VSP)** brings in a force from your own Python tool (an inlet, a nozzle). The **Tool**
+(`C:/tools/inlet_adapter.py:force` or `package.module:function`) is called once, with every flight condition within
+Mach Min to Mach Max as vectors:
+
+```python
+def force(flight, params):  # flight: Mach, Altitude, AoA, Beta (deg), Temperature, Pressure, Density, Velocity,
+    ...                     #   Dynamic_Pressure, Re_cref (SI), arrays of length n; params: Parameter Names -> Values
+    return forces           # n forces in newtons, positive along the line of action
+```
+
+The block owns the line of action: **Line of Action Point**, and **Line of Action Direction** fixed to the body or
+the **Freestream** (positive is drag). The driver divides by q Sref; the moment comes from the point. Start from
+`examples/external_force_template.py`; the tool's packages must be installed in the `.venv`.
+
 ## Tests and headless runs
 
 ```bash
-dev/venv/Scripts/python.exe -m pytest
+.venv/Scripts/python -m pytest
 ```
 
-The tests (about 80 s) run `tests/e2e.ntop` with ntopcl: a sphere, a plate and a 15° cone at Mach 3 and 8, checking
-the Newtonian, on-mesh and tangent blocks, the database, the pressure export and both readers against closed-form
-answers. They need a signed-in nTop and only this repo. ntopcl runs at low priority on half the cores and is stopped
+`test_aero_fit.py` (seconds, no nTop) recovers a known recipe from synthetic methods. The E2E tests (about 85 s) run
+`tests/e2e.ntop` with ntopcl: a sphere, a plate and a 15° cone at Mach 3 and 8, checking the Newtonian, on-mesh and
+tangent blocks, the database, the pressure export, both readers, Aero Fit on the plate and Base Drag against
+closed-form answers. They need a signed-in nTop and only this repo. ntopcl runs at low priority on half the cores and is stopped
 above 8 GB (`NTOPCL_MAX_THREADS`, `NTOPCL_MEMORY_CAP_GB`). ntopcl may not exit after Run Command blocks; the runners
 stop it once the output is written.
 

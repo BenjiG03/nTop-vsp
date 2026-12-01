@@ -1,0 +1,12 @@
+# nTop_vsp environment: a plain venv, no conda.
+#   python -m venv .venv
+#   .venv/Scripts/python -m pip install uv
+#   .venv/Scripts/uv pip install -r requirements.txt --python .venv/Scripts/python.exe
+# Then set NTOP_PYTHON_PATH to .venv/Scripts/python.exe.
+-e .
+ambiance>=1.3
+matplotlib>=3.8
+numpy>=2
+scikit-learn>=1.4
+scipy>=1.11
+pytest>=8

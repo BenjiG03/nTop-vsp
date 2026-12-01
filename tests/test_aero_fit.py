@@ -1,0 +1,299 @@
+"""Reference tables, Aero Fit, its recipe and Base Drag, in Python (no nTop): synthetic methods and a reference built
+from a known recipe, which the fit must recover."""
+from __future__ import annotations
+
+import csv
+import json
+import os
+
+import numpy as np
+import pytest
+
+from vsp_ntop import aerofit as af
+from vsp_ntop import reference as rf
+from vsp_ntop import run_apply_fit, run_base_drag, run_database, run_fit, run_flight, run_reference
+from vsp_ntop.common import DriverError
+from vsp_ntop.geometry import wind_axes
+
+MACHS = (1.5, 2.0, 3.0, 4.0)
+ALPHAS = (0.0, 2.0, 4.0, 6.0, 8.0, 10.0)
+REF = (0.02, 0.16, 0.16, (0.3, 0.0, 0.0))  # Sref, bref, cref, moment point (m)
+CONFIGS = {"A": 1.0, "B": 1.4, "C": 0.7, "D": 1.2}  # size factor of each configuration; D is held out
+TRUTH = {"CL": [("wedge", "1", 0.85), ("cone", "alpha", 0.03)],
+         "CD": [("wedge", "1", 1.1), ("cone", "1", 0.6), (None, "1", 0.004)],
+         "Cm": [("wedge", "Mach", 0.2), ("cone", "1", 0.9)]}
+
+
+def methods(k, mach, alpha):
+    """Six wind coefficients (CL, CD, CY, Cl, Cm, Cn) of the two synthetic methods of configuration size ``k``."""
+    a = np.radians(alpha)
+    s = np.sqrt(mach**2 - 1.0)
+    wedge = np.array([4 * a / s * k, 0.01 * k + 4 * a**2 / s * k, 0, 0, -1.2 * a / s * k, 0])
+    cone = np.array([k * np.sin(2 * a) * np.cos(a / 2), 0.02 * k / mach, 0, 0, -0.4 * k * np.sin(2 * a), 0])
+    return {"wedge": wedge, "cone": cone}
+
+
+def truth(k, mach, alpha):
+    v = methods(k, mach, alpha)
+    out = np.zeros(6)
+    for c, terms in TRUTH.items():
+        j = af.COEFFICIENTS.index(c)
+        out[j] = sum(w * af.basis(b, mach, alpha) * (1.0 if m is None else v[m][j]) for m, b, w in terms)
+    return out
+
+
+def settings(path, lines):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(f"{k} = {v}" if not k.startswith("\n") else k[1:] for k, v in lines) + "\n")
+    return path
+
+
+def flight(work, name, machs=MACHS, alphas=ALPHAS, betas=(0.0,)):
+    p = settings(os.path.join(work, name + ".ntvsp.settings.txt"), [
+        ("work_dir", work), ("case", name), ("mach", ";".join(map(str, machs))), ("altitude", "0"),
+        ("alpha", ";".join(map(str, alphas))), ("beta", ";".join(map(str, betas))), ("sref", REF[0]),
+        ("bref", REF[1]), ("cref", REF[2]), ("xref", REF[3][0]), ("yref", REF[3][1]), ("zref", REF[3][2])])
+    run_flight.main(p)
+    return os.path.join(work, name)
+
+
+def method_tables(work, fl, k):
+    """Coefficient tables (wind axes) of both methods on flight ``fl``: their contribution settings lines."""
+    lines = []
+    for m in ("wedge", "cone"):
+        rows = []
+        with open(fl + ".ntvsp.inviscid.csv", newline="") as f:
+            for r in csv.DictReader(f):
+                M, a, b = float(r["Mach"]), float(r["AoA"]), float(r["Beta"])
+                cl, cd, cy, rl, rm, rn = methods(k, M, a)[m]
+                rows.append([M, 0.0, a, b, cd, cy, cl, rl, rm, rn, REF[0], REF[1], REF[2], *REF[3]])
+        base = f"{fl}_{m}"
+        with open(base + ".ntvsp.coefficients.csv", "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow("Mach,Altitude,AoA,Beta,CD,CY,CL,Cl,Cm,Cn,Sref,Bref,Cref,Xref,Yref,Zref".split(","))
+            w.writerows(rows)
+        lines += [("contribution.kind", "coefficients"), ("contribution.name", m), ("contribution.results", base),
+                  ("contribution.use", "all"), ("contribution.mach_min", 0), ("contribution.mach_max", 1000),
+                  ("contribution.scale", 1)]
+    return lines
+
+
+def reference_table(work, name, k, machs=MACHS, alphas=np.arange(-2.0, 12.5, 1.0), noise=0.0):
+    """A CFD-style table with its own column names (alpha in radians, a moment point 0.1 m further aft)."""
+    rng = np.random.default_rng(1)
+    path = os.path.join(work, name + ".csv")
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["Mach_Number", "alpha_rad", "Lift_Coefficient", "Drag_Coefficient", "Pitch_Moment"])
+        for m in machs:
+            for a in alphas:
+                v = truth(k, m, a) + noise * rng.standard_normal(6)
+                # move Cm to the table's moment point, 0.1 m aft: Cm' = Cm + (dx x F)_y / cref with F body
+                dv, lift, _ = wind_axes(a, 0.0)
+                force = v[1] * dv + v[0] * lift
+                cm = v[4] + np.cross([-0.1, 0.0, 0.0], force)[1] / REF[2]
+                w.writerow([m, np.radians(a), v[0], v[1], cm])
+    return path
+
+
+def import_reference(work, name, path):
+    p = settings(os.path.join(work, name + ".ref.txt"), [
+        ("work_dir", work), ("case", name), ("table", path),
+        ("aliases", "Mach = Mach_Number; AoA = alpha_rad * 57.29577951308232;CL=Lift_Coefficient"
+                    ";CD = Drag_Coefficient; Cm = Pitch_Moment"),
+        ("sref", REF[0]), ("bref", REF[1]), ("cref", REF[2]), ("xref", REF[3][0] + 0.1), ("yref", 0), ("zref", 0)])
+    run_reference.main(p)
+    return os.path.join(work, name)
+
+
+@pytest.fixture(scope="module")
+def setup(tmp_path_factory):
+    work = str(tmp_path_factory.mktemp("fit"))
+    cases = {}
+    for name, k in CONFIGS.items():
+        fl = flight(work, "flight_" + name)
+        ref = import_reference(work, "ref_" + name, reference_table(work, "cfd_" + name, k))
+        cases[name] = {"flight": fl, "reference": ref, "contributions": method_tables(work, fl, k)}
+    return work, cases
+
+
+def case_lines(name, c, database=""):
+    out = [("case.name", name), ("case.reference", c["reference"]), ("case.flight", c["flight"] if not database else ""),
+           ("case.database", database)]
+    return out + ([] if database else c["contributions"])
+
+
+def run_fit_case(work, cases, name, regression="least_squares", basis="1;alpha;Mach", offsets=1, charts=0, **extra):
+    lines = [("work_dir", work), ("case", name), ("basis", basis), ("offsets", offsets), ("regression", regression),
+             ("charts", charts)] + list(extra.items())
+    for n in ("A", "B", "C"):
+        lines += case_lines(n, cases[n])
+    run_fit.main(settings(os.path.join(work, name + ".fit.txt"), lines))
+    return af.load_recipe(os.path.join(work, name + ".ntvsp.recipe.json"))
+
+
+def weights(recipe, c):
+    return {(t.method, t.basis): t.weight for t in recipe["terms"][c]}
+
+
+# --- reference tables
+
+def test_aliases():
+    a = rf.parse_aliases(["CL = Lift_Coefficient", "AoA = a_rad * 57.3; Cn = yaw / -2\nBeta=beta"])
+    assert a == {"CL": ("Lift_Coefficient", 1.0), "AoA": ("a_rad", 57.3), "Cn": ("yaw", -0.5), "Beta": ("beta", 1.0)}
+    with pytest.raises(DriverError, match="case matters"):
+        rf.parse_aliases(["cl = x"])
+
+
+def test_reference_body_axes(tmp_path):
+    p = tmp_path / "t.csv"
+    p.write_text("M\talpha\tAxial\tNormal\n2\t10\t0.1\t0.5\n")
+    data, given = rf.canonical(str(p), rf.parse_aliases(["Mach=M; AoA=alpha; CA=Axial; CN=Normal"]))
+    a = np.radians(10)
+    assert given == ["CL", "CD"]
+    assert data["CL"][0] == pytest.approx(0.5 * np.cos(a) - 0.1 * np.sin(a))
+    assert data["CD"][0] == pytest.approx(0.5 * np.sin(a) + 0.1 * np.cos(a))
+
+
+def test_reference_matches_database(setup):
+    """The reference at a flight's conditions equals what Aero Database makes of the same table."""
+    work, cases = setup
+    ref = rf.Reference(cases["A"]["reference"])
+    fl = run_database.Flight(cases["A"]["flight"])
+    got = ref.at(fl.conditions, fl.ref)
+    part = run_database.Contribution({"kind": "coefficients", "results": cases["A"]["reference"]}, print)
+    for cond, g in zip(fl.conditions, got):
+        f, m = part.on(fl.ref, cond)
+        want = run_database.coefficients(f, m, cond["AoA"], cond["Beta"])
+        np.testing.assert_allclose(g[[0, 1, 4]], np.array(want)[[0, 1, 4]], atol=1e-12)
+        assert np.isnan(g[[2, 3, 5]]).all()
+    # and it is the truth at the flight's moment point (the table's alpha grid holds the flight's alphas)
+    expect = np.array([truth(1.0, c["Mach"], c["AoA"]) for c in fl.conditions])
+    np.testing.assert_allclose(got[:, [0, 1, 4]], expect[:, [0, 1, 4]], atol=1e-12)
+
+
+def test_reference_interpolates_and_leaves_out(tmp_path):
+    work = str(tmp_path)
+    path = reference_table(work, "cfd", 1.0, machs=(2.0, 3.0), alphas=np.array([0.0, 5.0, 10.0]))
+    ref = rf.Reference(import_reference(work, "r", path))
+    conds = [{"Mach": 2.5, "AoA": 2.5, "Beta": 0.0}, {"Mach": 3.5, "AoA": 2.0, "Beta": 0.0},
+             {"Mach": 2.0, "AoA": 1.0, "Beta": 4.0}]
+    raw = ref.raw(conds)
+    corners = [truth(1.0, m, a) for m in (2.0, 3.0) for a in (0.0, 5.0)]
+    want_cl = np.mean([c[0] for c in corners])  # bilinear at the cell centre
+    assert raw[0, 0] == pytest.approx(want_cl, rel=1e-12)
+    assert np.isnan(raw[1]).all() and np.isnan(raw[2]).all()  # outside Mach; beta not in the table
+
+
+# --- fit
+
+def test_fit_recovers_the_recipe(setup):
+    work, cases = setup
+    r = run_fit_case(work, cases, "ls")
+    for c, terms in TRUTH.items():
+        got = weights(r, c)
+        for m, b, w in terms:
+            assert got.pop((m, b)) == pytest.approx(w, rel=1e-7, abs=1e-9)
+        assert all(abs(v) < 1e-7 for v in got.values()), got
+        assert r["coefficients"][c]["errors"]["cross_validated"]["rmse"] < 1e-9
+    assert set(r["terms"]) == set(TRUTH)  # the tables give CL, CD and Cm only
+
+
+def test_stepwise_picks_the_true_terms(setup):
+    work, cases = setup
+    r = run_fit_case(work, cases, "step", regression="stepwise", charts=1)
+    for c, terms in TRUTH.items():
+        assert set(weights(r, c)) == {(m, b) for m, b, _ in terms}
+    charts = os.listdir(os.path.join(work, "step_charts"))
+    assert "summary.png" in charts and "CL_selection.png" in charts and "Cm_curves.png" in charts
+
+
+@pytest.mark.parametrize("regression", ["ridge", "lasso"])
+def test_regularized_fits_come_close(setup, regression):
+    work, cases = setup
+    r = run_fit_case(work, cases, regression, regression=regression, basis="1;alpha", offsets=0)
+    e = r["coefficients"]["CL"]["errors"]
+    assert e["cross_validated"]["rmse"] < 0.02 * e["sum_of_methods"]["rmse"]
+
+
+def test_nonnegative_and_max_terms(setup):
+    work, cases = setup
+    r = run_fit_case(work, cases, "pos", regression="lasso", positive=1, max_terms=2)
+    assert all(t.weight >= 0 for terms in r["terms"].values() for t in terms)
+    assert all(len(terms) <= 2 for terms in r["terms"].values())
+
+
+def test_pre_run_database_gives_the_same_fit(setup):
+    work, cases = setup
+    lines = [("work_dir", work), ("case", "dbfit"), ("basis", "1;alpha;Mach"), ("offsets", 1), ("charts", 0)]
+    for n in ("A", "B", "C"):
+        db = settings(os.path.join(work, f"db_{n}.ntvsp.settings.txt"), [("work_dir", work), ("case", f"db_{n}"),
+                                                          ("flight", cases[n]["flight"])] + cases[n]["contributions"])
+        run_database.main(db)
+        lines += case_lines(n, cases[n], database=os.path.join(work, f"db_{n}"))
+    run_fit.main(settings(os.path.join(work, "dbfit.fit.txt"), lines))
+    a = af.load_recipe(os.path.join(work, "dbfit.ntvsp.recipe.json"))
+    b = run_fit_case(work, cases, "ls2")
+    for c in TRUTH:
+        assert weights(a, c) == pytest.approx(weights(b, c), rel=1e-9, abs=1e-12)
+
+
+def test_apply_on_a_new_configuration(setup):
+    work, cases = setup
+    run_fit_case(work, cases, "ls3")
+    d = cases["D"]
+    run_apply_fit.main(settings(os.path.join(work, "apply.txt"), [
+        ("work_dir", work), ("case", "applied"), ("recipe", os.path.join(work, "ls3.ntvsp.recipe.json"))]
+        + case_lines("D", d)))
+    rows = run_database.read_table(os.path.join(work, "applied.ntvsp.coefficients.csv"))
+    for r in rows:
+        want = truth(CONFIGS["D"], r["Mach"], r["AoA"])
+        assert [r["CL"], r["CD"], r["Cm"]] == pytest.approx(want[[0, 1, 4]], abs=1e-9)
+        assert r["CY"] == 0.0 and r["Cl"] == 0.0  # not fitted: the sum of the methods (zero here)
+
+
+def test_apply_needs_the_trained_methods(setup):
+    work, cases = setup
+    run_fit_case(work, cases, "ls4")
+    lines = case_lines("D", cases["D"])
+    lines = [(k, "other" if (k == "contribution.name" and v == "cone") else v) for k, v in lines]
+    with pytest.raises(DriverError, match="needs methods cone"):
+        run_apply_fit.main(settings(os.path.join(work, "apply2.txt"), [
+            ("work_dir", work), ("case", "applied2"), ("recipe", os.path.join(work, "ls4.ntvsp.recipe.json"))] + lines))
+
+
+def test_recipe_is_plain_json(setup):
+    work, cases = setup
+    run_fit_case(work, cases, "ls5")
+    doc = json.load(open(os.path.join(work, "ls5.ntvsp.recipe.json")))
+    assert doc["format"] == af.FORMAT and doc["methods"] == ["wedge", "cone"]
+    assert {t["basis"] for t in doc["coefficients"]["CL"]["terms"]} <= set(af.BASIS)
+
+
+# --- base drag
+
+def test_base_cp():
+    assert run_base_drag.base_cp([0.5, 2.0], "fleeman") == pytest.approx([-(0.12 + 0.13 * 0.25), -0.125])
+    assert run_base_drag.base_cp([2.0], "gabeaud") == pytest.approx([-0.25])
+    assert run_base_drag.base_cp([2.0], "vacuum") == pytest.approx([-2.0 / (1.4 * 4.0)])
+    assert run_base_drag.base_cp([1.5, 9.0], "table", ([1.0, 2.0], [-0.3, -0.2])) == pytest.approx([-0.25, -0.2])
+    with pytest.raises(DriverError, match="supersonic only"):
+        run_base_drag.base_cp([0.8], "gabeaud")
+
+
+def test_base_drag_in_a_database(tmp_path):
+    work = str(tmp_path)
+    fl = flight(work, "fl", machs=(2.0,), alphas=(0.0, 10.0))
+    run_base_drag.main(settings(os.path.join(work, "bd.txt"), [
+        ("work_dir", work), ("case", "base"), ("flight", fl), ("base_area", 0.005), ("method", "gabeaud"),
+        ("base_x", 1.0), ("base_y", 0.0), ("base_z", -0.02)]))
+    run_database.main(settings(os.path.join(work, "db.txt"), [
+        ("work_dir", work), ("case", "db"), ("flight", fl), ("contribution.kind", "coefficients"),
+        ("contribution.name", "Base"), ("contribution.results", os.path.join(work, "base"))]))
+    rows = run_database.read_table(os.path.join(work, "db.ntvsp.database.csv"))
+    ca = 0.25 * 0.005 / REF[0]
+    for r in rows:
+        a = np.radians(r["AoA"])
+        assert r["CA"] == pytest.approx(ca) and r["CN"] == pytest.approx(0.0, abs=1e-15)
+        assert r["CD"] == pytest.approx(ca * np.cos(a)) and r["CL"] == pytest.approx(-ca * np.sin(a))
+        assert r["Cm"] == pytest.approx(-0.02 * ca / REF[2])  # (r x F)_y = dz Fx, base 0.02 m below the moment point

@@ -7,55 +7,12 @@ import csv
 import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
-from scipy.optimize import brentq, minimize_scalar
+from scipy.optimize import brentq
 
+from analytic import GAMMA, cp_max_rayleigh, deflection, oblique_shock_cp, prandtl_meyer_cp
 from cases import ALPHAS, MACHS, PLATE, SPHERE_R, SREF, USER_CP_MAX
 
-GAMMA = 1.4
 pytestmark = pytest.mark.e2e
-
-
-# --- analytic solutions (scipy's root finders and ODE solver, independent of the drivers' own)
-
-def cp_max_rayleigh(mach, g=GAMMA):
-    """Stagnation Cp behind a normal shock (Rayleigh pitot formula)."""
-    m2 = mach * mach
-    p02 = ((g + 1) ** 2 * m2 / (4 * g * m2 - 2 * (g - 1))) ** (g / (g - 1)) * (1 - g + 2 * g * m2) / (g + 1)
-    return 2.0 / (g * m2) * (p02 - 1.0)
-
-
-def deflection(mach, beta, g=GAMMA):
-    """Flow turning behind an oblique shock of angle ``beta`` (theta-beta-M)."""
-    return np.arctan(2.0 / np.tan(beta) * (mach**2 * np.sin(beta) ** 2 - 1.0) / (mach**2 * (g + np.cos(2.0 * beta)) + 2.0))
-
-
-def oblique_shock_cp(mach, theta, g=GAMMA):
-    """Cp behind the weak oblique shock turning the flow through theta."""
-    if theta <= 0.0:
-        return 0.0
-    mu = np.arcsin(1.0 / mach)
-    widest = minimize_scalar(lambda b: -deflection(mach, b, g), bounds=(mu, 0.5 * np.pi), method="bounded",
-                             options={"xatol": 1e-12}).x
-    assert deflection(mach, widest, g) > theta, "detached shock"
-    beta = brentq(lambda b: deflection(mach, b, g) - theta, mu, widest, xtol=1e-14)
-    p21 = 1.0 + 2.0 * g / (g + 1.0) * (mach**2 * np.sin(beta) ** 2 - 1.0)
-    return 2.0 / (g * mach**2) * (p21 - 1.0)
-
-
-def prandtl_meyer_cp(mach, turn, g=GAMMA):
-    """Cp after an isentropic expansion through ``turn`` radians from Mach ``mach``."""
-    if turn <= 0.0:
-        return 0.0
-    k = np.sqrt((g + 1.0) / (g - 1.0))
-
-    def nu(m):
-        r = np.sqrt(m * m - 1.0)
-        return k * np.arctan(r / k) - np.arctan(r)
-
-    target = nu(mach) + turn
-    m2 = brentq(lambda m: nu(m) - target, mach, 1e4, xtol=1e-14) if nu(1e4) > target else 1e4  # 1e4: vacuum
-    ratio = ((1.0 + 0.5 * (g - 1.0) * mach**2) / (1.0 + 0.5 * (g - 1.0) * m2**2)) ** (g / (g - 1.0))
-    return 2.0 / (g * mach**2) * (ratio - 1.0)
 
 
 def wind(row):
@@ -228,7 +185,7 @@ def _reads(results):
     from cases import CASES
     out = results["_json"]
     assert out, "ntopcl wrote no output"
-    comps = out[0]["components"][len(CASES):]
+    comps = out[0]["components"][len(CASES):len(CASES) + 3]  # the three reads; the Aero Fit outputs follow
 
     def plain(c):
         v = c["value"]

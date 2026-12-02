@@ -11,6 +11,7 @@ from analytic import skin_friction
 from cases import CENTER_DATABASE, CREF, MACHS, PLOT_DATABASE, SREF, TRANSITION_RE, WALL_T
 from conftest import WORK
 from vsp_ntop import run_newtonian_mesh as rm
+from vsp_ntop.common import Settings
 from vsp_ntop.geometry import wind_axes
 
 pytestmark = pytest.mark.e2e
@@ -18,34 +19,38 @@ COLS = ["CA", "CY", "CN", "Cl", "Cm", "Cn"]
 
 
 def mesh(case):
-    """(centroids, vector areas, unit normals, vertices) of the case's exported mesh and Body gradient, in metres."""
+    """Per component of the case's faces: (centroids, vector areas, unit normals, vertices), in metres, as the driver
+    reads them."""
     base = os.path.join(WORK, case)
-    c_mm, s_mm2 = rm.faces(base + ".ntvsp.mesh.stl")
-    _, grad = rm.read_values(base, c_mm, False)
-    va = s_mm2 * 1e-6
-    return c_mm * 1e-3, va, rm.unit_normals(grad, va, lambda m: None), \
-        np.unique(rm.read_stl(base + ".ntvsp.mesh.stl").reshape(-1, 3), axis=0) * 1e-3
+    s = Settings(base + ".ntvsp.settings.txt")
+    cen, va, n, _, parts = rm.model_mesh(s, base, False, lambda m: None)
+    tri = rm.read_stl(base + ".ntvsp.mesh.stl")
+    tri = tri[rm.faces_kept(tri)] * 1e-3
+    return [(cen[k], va[k], n[k], np.unique(tri[k].reshape(-1, 3), axis=0))
+            for k in (parts == p for p in range(parts.max() + 1))]
 
 
 @pytest.mark.parametrize("case, inviscid, transition, wall_t", [
     ("visc_plate_laminar", "freestream", 1e300, None), ("visc_plate_turbulent", "freestream", 0.0, None),
     ("visc_cone_wall", "newtonian", TRANSITION_RE, WALL_T)])
 def test_friction_is_the_ntop_graphs(results, case, inviscid, transition, wall_t):
-    """Every condition (every altitude) against the removed nTop graph, face by face on the same mesh."""
+    """Every condition (every altitude) against the removed nTop graph, face by face on the same faces."""
     if case not in results:
         pytest.fail(f"{case}: no coefficient table written")
     table = results[case]
-    cen, va, n, verts = mesh(case)
+    components = mesh(case)
     flight = pd.read_csv(os.path.join(WORK, "flight.ntvsp.flight.csv"))
     assert len(table) == len(flight)
     for r, c in zip(table, flight.to_dict("records")):
         assert (r["Mach"], r["Altitude"], r["AoA"], r["Beta"]) == (c["Mach"], c["Altitude"], c["AoA"], c["Beta"])
         v = wind_axes(c["AoA"], c["Beta"])[0]
-        cp = np.zeros(len(n))
-        if inviscid == "newtonian":
-            cp = rm.cp_max(c["Mach"], "modified") * np.maximum(-(n @ v), 0.0) ** 2
-        raw = skin_friction(cp, n, cen, np.linalg.norm(va, axis=1), v, (verts @ v).min(), c["Mach"], c["Pressure"],
-                            c["Temperature"], cen, transition, wall_t)
+        raw = 0.0
+        for cen, va, n, verts in components:  # running lengths from each component's most upstream point
+            cp = np.zeros(len(n))
+            if inviscid == "newtonian":
+                cp = rm.cp_max(c["Mach"], "modified") * np.maximum(-(n @ v), 0.0) ** 2
+            raw = raw + skin_friction(cp, n, cen, np.linalg.norm(va, axis=1), v, (verts @ v).min(), c["Mach"],
+                                      c["Pressure"], c["Temperature"], cen, transition, wall_t)
         want = np.concatenate([raw[:3] / SREF, raw[3:] / (SREF * CREF)])
         got = np.array([r[k] for k in COLS])
         assert np.abs(got - want).max() <= 1e-9 * np.abs(want).max(), f"Mach {c['Mach']} alpha {c['AoA']}"

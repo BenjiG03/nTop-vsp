@@ -97,7 +97,12 @@ def fmt(x):
 def openvsp_dir(s: "Settings"):
     """OpenVSP's folder: the settings' ``vsp_dir`` (the blocks fill it from the VSP_PATH environment variable), or
     VSP_PATH itself. A path to one of OpenVSP's programs is taken as its folder."""
-    path = s.raw.get("vsp_dir", "").strip() or os.environ.get("VSP_PATH", "").strip()
+    return find_openvsp(s.raw.get("vsp_dir", ""))
+
+
+def find_openvsp(given):
+    """OpenVSP's folder: ``given``, or else VSP_PATH (see ``openvsp_dir``)."""
+    path = given.strip() or os.environ.get("VSP_PATH", "").strip()
     if not path:
         raise DriverError("OpenVSP not found: set the VSP_PATH environment variable to the OpenVSP folder "
                           "(the one holding vspscript.exe and vspaero.exe)")

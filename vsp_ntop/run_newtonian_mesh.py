@@ -1,7 +1,8 @@
-"""Modified Newtonian or tangent-wedge forces and moments of an implicit body, integrated over nTop's mesh of it.
+"""Modified Newtonian or tangent-wedge forces and moments summed over the exposed faces of an OpenVSP model's wings,
+bodies or both.
 
-    python -m vsp_ntop.run_newtonian_mesh faces STL_FILE FACES_CSV      (step 1, from the block)
-    python -m vsp_ntop.run_newtonian_mesh SETTINGS_FILE                  (step 2)
+    python -m vsp_ntop.run_newtonian_mesh model_faces MODEL COMPONENTS VSP_DIR BASE       (step 1, from the block)
+    python -m vsp_ntop.run_newtonian_mesh SETTINGS_FILE                                   (step 2)
 """
 from __future__ import annotations
 
@@ -15,7 +16,8 @@ import pandas as pd
 from . import local_methods as lm
 from . import mesh_kernels as mk
 from . import pressure
-from .common import DriverError, Log, Settings, main_wrapper, write_point_map, write_table
+from .common import (DriverError, Log, Settings, find_openvsp, main_wrapper, run_vspscript, vsp_path,
+                     write_point_map, write_table)
 from .flight import Flight, table
 from .geometry import wind_axes
 
@@ -24,6 +26,11 @@ ALIGNED_DEG = 25.0  # a face is aligned when the Body's normal at its centroid i
 ALIGNED_COS = np.cos(np.radians(ALIGNED_DEG))
 MIN_ALIGNED_SHARE = 0.5  # below this share of the mesh area aligned
 CP_MAX_MODES = ("modified", "classical", "user")
+COMPONENTS = ("all", "wings", "bodies")  # of an OpenVSP model: Wing components are wings, every other kind a body
+# The Tangent Wedge block's default Body, a sphere 10 km from the origin; the block writes the Body's value at this
+# centre as body_check (metres): -radius when the default is left in place
+NO_BODY_CENTER_MM = (-1.0e7, -1.0e7, -1.0e7)
+NO_BODY_RADIUS_MM = 2.5
 HEADER = ("Mach", "AoA", "Beta", "CA", "CY", "CN", "Cl", "Cm", "Cn", "Sref", "Bref", "Cref", "Xref", "Yref", "Zref")
 
 
@@ -47,18 +54,126 @@ def read_stl(path):
 
 
 def faces(stl_path):
-    """(centroids, vector areas) of the mesh's non-degenerate triangles, in the file's units."""
+    """(centroids, vector areas, kept) of the mesh's triangles, in the file's units: ``kept`` marks the
+    non-degenerate triangles, the ones returned."""
     tri = read_stl(stl_path)
     vec = 0.5 * np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-    area = np.linalg.norm(vec, axis=1)
-    keep = area > 1e-12 * max(area.max(), 1e-300)
-    return tri[keep].mean(axis=1), vec[keep]
+    keep = faces_kept(tri)
+    return tri[keep].mean(axis=1), vec[keep], keep
 
 
-def write_faces(stl_path, out_csv):
-    """Step 1: the faces' centroids and areas as a point map for nTop (x, y, z, area; no header)."""
-    c, s = faces(stl_path)
-    write_point_map(out_csv, c, np.linalg.norm(s, axis=1))
+def faces_kept(tri):
+    """The non-degenerate triangles of (n, 3, 3)."""
+    area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    return area > 1e-12 * max(area.max(), 1e-300)
+
+
+def write_stl(path, triangles):
+    """Triangles (n, 3, 3) as a binary STL."""
+    tri = np.asarray(triangles, np.float32)
+    rec = np.zeros(len(tri), dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))
+    rec["v"] = tri
+    with open(path, "wb") as f:
+        f.write(bytes(80) + struct.pack("<I", len(tri)))
+        f.write(rec.tobytes())
+
+
+def read_tri(path):
+    """Cart3D ``.tri``: (vertices (n, 3), triangles (m, 3) 0-based, tags (m,))."""
+    v = open(path).read().split()
+    nv, nt = int(v[0]), int(v[1])
+    xyz = np.array(v[2:2 + 3 * nv], float).reshape(nv, 3)
+    k = 2 + 3 * nv
+    tris = np.array(v[k:k + 3 * nt], int).reshape(nt, 3) - 1
+    tags = np.array(v[k + 3 * nt:k + 4 * nt], int)
+    if len(tags) != nt:
+        raise DriverError(f"{path}: {len(tags)} component tags for {nt} triangles")
+    return xyz, tris, tags
+
+
+def read_tkey(path):
+    """OpenVSP's tag key: tag number -> tag name (``<component>_S_Surf<i>``)."""
+    out = {}
+    for line in open(path, encoding="utf-8", errors="replace"):
+        tag, _, name = line.strip().partition(",")
+        if tag.isdigit() and name:
+            out[int(tag)] = name
+    return out
+
+
+def component_of(tag_name, kinds):
+    """The component (a key of ``kinds``) a tag name belongs to: the longest name it starts with."""
+    hits = [n for n in kinds if tag_name == n or tag_name.startswith(n + "_")]
+    if not hits:
+        raise DriverError(f"OpenVSP tag {tag_name} matches no component of the model")
+    return max(hits, key=len)
+
+
+def model_script(model, tri):
+    """Load the model, list its components, intersect them (CompGeom) and export the exposed surface with its
+    component tags (Cart3D)."""
+    return "\n".join([
+        "void main()", "{", f'    ReadVSPFile( "{vsp_path(model)}" );', "    Update();",
+        "    array< string > @ids = FindGeoms();",
+        '    if ( ids.size() == 0 ) { Print( "ERR the model has no components" ); return; }',
+        "    for ( int i = 0; i < int( ids.size() ); i++ ) "
+        '{ Print( "NTVSP_GEOM|" + GetGeomTypeName( ids[i] ) + "|" + GetGeomName( ids[i] ) ); }',
+        "    string mesh = ComputeCompGeom( SET_ALL, false, 0 );",
+        '    if ( mesh == "" ) { Print( "ERR CompGeom made no mesh" ); return; }',
+        f'    ExportFile( "{vsp_path(tri)}", SET_SHOWN, EXPORT_CART3D );', '    Print( "NTVSP_OK" );', "}", ""])
+
+
+def select_faces(xyz, tris, tags, tag_names, kinds, components):
+    """Triangles (k, 3, 3) of the chosen components, turned outward by the whole (closed) mesh's volume, each one's
+    component (an index into the names), and the components' names."""
+    tri = xyz[tris]
+    vec = 0.5 * np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    if (tri.mean(axis=1) * vec).sum() < 0.0:
+        tri = tri[:, ::-1]
+    comp = {t: component_of(n, kinds) for t, n in tag_names.items()}
+    missing = sorted(set(tags.tolist()) - set(comp))
+    if missing:
+        raise DriverError(f"OpenVSP tags {missing} are not in the tag key")
+    want = {t for t, c in comp.items() if components == "all" or (kinds[c] == "Wing") == (components == "wings")}
+    keep = np.isin(tags, list(want))
+    if not keep.any():
+        raise DriverError(f"the OpenVSP model has no {components} (components: "
+                          f"{', '.join(f'{n} ({k})' for n, k in kinds.items())})")
+    names = sorted({comp[t] for t in np.unique(tags[keep]).tolist()})
+    part = np.array([names.index(comp[t]) for t in tags[keep].tolist()], int)
+    return tri[keep], part, names
+
+
+def model_faces(model, components, vsp_dir, base):
+    """Step 1: the exposed surface of the model's chosen components (``components``: all, wings or bodies) as
+    ``<base>.ntvsp.mesh.stl`` (mm), each face's component (``.mesh_parts.csv``) and the faces' point map for nTop
+    (x, y, z, area)."""
+    if components not in COMPONENTS:
+        raise DriverError(f"components = {components}: expected one of {', '.join(COMPONENTS)}")
+    if not model.lower().endswith(".vsp3"):
+        model += ".vsp3"
+    if not os.path.isfile(model):
+        raise DriverError(f"OpenVSP model {model} not found")
+    for stale in (".tri", ".tkey"):
+        if os.path.isfile(base + stale):
+            os.remove(base + stale)
+    work, stem = os.path.split(os.path.abspath(base))
+    log = Log(base + ".ntvsp.mesh.log")
+    text = run_vspscript(find_openvsp(vsp_dir), model_script(model, base + ".tri"),
+                         work, stem + ".compgeom", log)
+    kinds = {}
+    for line in text.splitlines():
+        v = line.strip().split("|", 2)
+        if len(v) == 3 and v[0] == "NTVSP_GEOM":
+            kinds[v[2]] = v[1]
+    xyz, tris, tags = read_tri(base + ".tri")
+    tri, part, names = select_faces(xyz, tris, tags, read_tkey(base + ".tkey"), kinds, components)
+    write_stl(base + ".ntvsp.mesh.stl", tri / MM)
+    c, s, kept = faces(base + ".ntvsp.mesh.stl")
+    np.savetxt(base + ".ntvsp.mesh_parts.csv", part[kept], fmt="%d")
+    write_point_map(base + ".ntvsp.mesh_faces.csv", c, np.linalg.norm(s, axis=1))
+    log(f"{len(c)} faces of {', '.join(names)}, the exposed surface ({components}) of {os.path.basename(model)}")
+    log.close()
     return len(c)
 
 
@@ -130,6 +245,11 @@ def coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, ax
     return out
 
 
+def no_body(body_check):
+    """Whether the Body is the block's placeholder: its value at the placeholder's centre is -radius."""
+    return bool(np.isclose(body_check, -NO_BODY_RADIUS_MM * MM, rtol=1e-6, atol=0.0))
+
+
 def read_values(base, centroids_mm, user_cp_max):
     """nTop's values at the face centroids: (Cp Max Field or None, gradient (n, 3)), from its point-map exports (x, y,
     z in mm, then the value or vector), checked to list the faces in order."""
@@ -153,42 +273,49 @@ def read_values(base, centroids_mm, user_cp_max):
 
 
 def unit_normals(gradients, vector_areas, log):
-    """The implicit's unit normals; where its gradient vanishes or is not finite, the face's own normal."""
+    """The implicit's unit normals; where its gradient vanishes or is not finite, the face's own normal. Without
+    gradients (None), the faces' own normals."""
+    if gradients is None:
+        log("normals: the faces' own (no Body)")
+        return vector_areas / np.linalg.norm(vector_areas, axis=1)[:, None]
     g = np.where(np.isfinite(gradients), gradients, 0.0)
     norm = np.linalg.norm(g, axis=1)
     bad = norm < 1e-9
     face = vector_areas / np.linalg.norm(vector_areas, axis=1)[:, None]
     n = np.where(bad[:, None], face, g / np.where(bad, 1.0, norm)[:, None])
     if bad.any():
-        log(f"note: {int(bad.sum())} faces had no usable gradient; their mesh normals are used")
+        log(f"note: {int(bad.sum())} faces had no usable gradient; their own normals are used")
     cos = (n * face).sum(axis=1)
     flipped = cos < 0.0
     if flipped.mean() > 0.5:
-        raise DriverError("the body's gradient points against the mesh's outward normals on most faces; is the body "
+        raise DriverError("the Body's gradient points against the faces' outward normals on most faces; is the Body "
                           "an implicit that is negative inside?")
     area = np.linalg.norm(vector_areas, axis=1)
     alignment = float((cos * area).sum() / area.sum())
     aligned = float(area[cos >= ALIGNED_COS].sum() / area.sum())
-    log(f"Body normals against Mesh faces: area-weighted mean cosine {alignment:.6f}; {100 * (1 - aligned):.1f}% of "
-        f"the mesh area has normals more than {ALIGNED_DEG:g} degrees off the Body's")
+    log(f"Body normals against the faces: area-weighted mean cosine {alignment:.6f}; {100 * (1 - aligned):.1f}% of "
+        f"the area has normals more than {ALIGNED_DEG:g} degrees off the Body's")
     if aligned < MIN_ALIGNED_SHARE:
         raise DriverError(
-            f"the Body's normals at the face centroids do not match the Mesh's faces ({100 * aligned:.0f}% of the mesh "
-            f"area within {ALIGNED_DEG:g} degrees, mean cosine {alignment:.3f}): the Mesh is not a mesh of the Body "
-            "where it is, for example an imported mesh in other length units, a moved or scaled body, or face "
-            "centroids that nTop read or wrote in other units than millimetres")
+            f"the Body's normals at the face centroids do not match the faces ({100 * aligned:.0f}% of the area "
+            f"within {ALIGNED_DEG:g} degrees, mean cosine {alignment:.3f}): the Body is not the model where the model "
+            "is (a moved or scaled body, or a model in other length units than metres)")
     if aligned < 0.99:
-        log("note: faces whose normals disagree with the Body's are often parts of the mesh inside the Body (OpenVSP's "
-            "wing extensions into the fuselage, overlapping components); their pressure is still summed")
+        log("note: faces whose normals disagree with the Body's: is the Body the model, where the model is?")
     return n
 
 
-def face_normals(vector_areas, centroids):
-    """Unit outward normals of the faces. The mesh should be closed with outward faces; one whose faces point inward
-    on the whole (negative enclosed volume) is turned round."""
-    n = vector_areas / np.linalg.norm(vector_areas, axis=1)[:, None]
-    volume = (centroids * vector_areas).sum() / 3.0
-    return (n, False) if volume >= 0.0 else (-n, True)
+def model_mesh(s: Settings, base, user_cp_max, log):
+    """Step 1's faces in metres: (centroids, vector areas, unit normals, Cp Max Field or None, component of each
+    face). The normals are the Body's gradient, or the faces' own when the Body is the block's placeholder."""
+    c_mm, s_mm2, _ = faces(base + ".ntvsp.mesh.stl")
+    parts = np.loadtxt(base + ".ntvsp.mesh_parts.csv", dtype=int, ndmin=1)
+    if len(parts) != len(c_mm):
+        raise DriverError(f"{base}.ntvsp.mesh_parts.csv has {len(parts)} rows for {len(c_mm)} faces")
+    cp_max_field, gradient = read_values(base, c_mm, user_cp_max)
+    vector_areas = s_mm2 * MM * MM
+    normals = unit_normals(None if no_body(s.real("body_check")) else gradient, vector_areas, log)
+    return c_mm * MM, vector_areas, normals, cp_max_field, parts
 
 
 def main(settings_path):
@@ -225,21 +352,16 @@ def main(settings_path):
     stale = base + ".ntvsp.mesh_cp_max.csv"
     if mode != "user" and os.path.isfile(stale):  # left by an earlier User Defined run of this case
         os.remove(stale)
-    c_mm, s_mm2 = faces(base + ".ntvsp.mesh.stl")
-    cp_max_field, gradient = read_values(base, c_mm, mode == "user")
-    centroids, vector_areas = c_mm * MM, s_mm2 * MM * MM
-    _, flipped = face_normals(vector_areas, centroids)
-    if flipped:
-        vector_areas = -vector_areas
-        log("note: the mesh's faces point inward (negative enclosed volume); they are turned round")
-    normals = unit_normals(gradient, vector_areas, log)
+    components = s.text("components")
+    centroids, vector_areas, normals, cp_max_field, _ = model_mesh(s, base, mode == "user", log)
     closure = np.linalg.norm(vector_areas.sum(axis=0)) / np.linalg.norm(vector_areas, axis=1).sum()
     law = ("Modified Newtonian" if method == "newtonian" else
            f"tangent {impact} + {'Prandtl-Meyer' if expansion == 'prandtl_meyer' else 'Newtonian shadow'}"
            + (f" (separated faces: {separated})" if expansion == "prandtl_meyer" else ""))
-    log(f"{law} on mesh: {len(c_mm)} faces, wetted area {np.linalg.norm(vector_areas, axis=1).sum():.6g} "
-        f"m^2, closure {closure:.1e}; {len(conds)} of {len(rows)} conditions in Mach [{lo:g}, {hi:g}); Cp_max {mode}")
-    if closure > 1e-3:
+    log(f"{law} on the OpenVSP model ({components}): {len(centroids)} faces, wetted "
+        f"area {np.linalg.norm(vector_areas, axis=1).sum():.6g} m^2, closure {closure:.1e}; {len(conds)} of "
+        f"{len(rows)} conditions in Mach [{lo:g}, {hi:g}); Cp_max {mode}")
+    if closure > 1e-3 and components == "all":
         log("note: the mesh is not closed (its vector areas do not sum to zero)")
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
     removed = pressure.clear(base)
@@ -263,20 +385,19 @@ def main(settings_path):
     log.close()
 
 
-def _faces_main():
-    if len(sys.argv) != 4:
-        sys.stderr.write("usage: python -m vsp_ntop.run_newtonian_mesh faces STL_FILE FACES_CSV\n")
+def _model_faces_main():
+    if len(sys.argv) != 6:
+        sys.stderr.write("usage: python -m vsp_ntop.run_newtonian_mesh model_faces MODEL COMPONENTS VSP_DIR BASE\n")
         sys.exit(2)
     try:
-        n = write_faces(sys.argv[2], sys.argv[3])
-        print(f"{n} faces")
+        print(f"{model_faces(*sys.argv[2:6])} faces")
     except DriverError as e:
         sys.stderr.write(f"ERROR: {e}\n")
         sys.exit(1)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "faces":
-        _faces_main()
+    if len(sys.argv) > 1 and sys.argv[1] == "model_faces":
+        _model_faces_main()
     else:
         main_wrapper(main)

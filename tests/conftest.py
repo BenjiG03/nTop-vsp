@@ -9,6 +9,7 @@ import csv
 import json
 import os
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -18,18 +19,21 @@ sys.path.insert(0, HERE)
 
 from cases import *  # noqa: E402,F401,F403
 from analytic import plate_reference  # noqa: E402
-from cases import CASES, FAKE_JUMP, FIT_GRID, FIT_TABLE, FIT_WEIGHTS, INLET_TOOL, PLATE, SREF  # noqa: E402
+from cases import (CASES, FAKE_JUMP, FIT_GRID, FIT_TABLE, FIT_WEIGHTS, INLET_TOOL, MODEL, PLATE,  # noqa: E402
+                   SPHERE_MODEL, SREF, model_script)
 from vsp_ntop.ntopcl import NTOPCL, run_notebook  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 NOTEBOOK = os.path.join(HERE, "e2e.ntop")
 WORK = os.path.join(ROOT, "runs", "tests").replace("\\", "/")
+VSP = os.environ.get("VSP_PATH") or os.path.join(ROOT, "OpenVSP-3.56.0-win64")
 
 
 def run():
     """Run the notebook on WORK."""
     env = dict(os.environ)
     env.setdefault("NTOP_PYTHON_PATH", sys.executable)
+    env.setdefault("VSP_PATH", VSP)
     inputs = [{"name": "Working Directory", "type": "file_path", "value": WORK}]
     return run_notebook(NOTEBOOK, inputs, os.path.join(WORK, "e2e"), env=env)[0]
 
@@ -58,6 +62,13 @@ def results():
     plate_reference(os.path.join(WORK, FIT_TABLE), FIT_WEIGHTS, FIT_GRID, PLATE[0] * PLATE[1] / SREF,
                     PLATE[1] * PLATE[2] / SREF)
     shutil.copy(os.path.join(ROOT, "examples", "external_force_template.py"), os.path.join(WORK, INLET_TOOL))
+    script = os.path.join(WORK, "models.vspscript")
+    with open(script, "w") as f:
+        f.write(model_script(WORK))
+    subprocess.run([os.path.join(VSP, "vspscript.exe"), "-script", script], cwd=WORK, capture_output=True, timeout=300)
+    for model in (MODEL, SPHERE_MODEL):
+        if not os.path.isfile(os.path.join(WORK, model)):
+            pytest.fail(f"OpenVSP ({VSP}) did not write {model}")
     log = run()
     if "Could not login" in log:
         pytest.skip("ntopcl could not log in: sign in to the nTop app first")

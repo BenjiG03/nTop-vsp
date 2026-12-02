@@ -291,12 +291,42 @@ def _farthest(pts, p):
     return int(np.argmax(((pts - p) ** 2).sum(axis=1)))
 
 
+def _densify(loop, per_edge=8):
+    """``loop`` with points added along long straight edges (a polygon section: nTop writes its corners only)."""
+    edges = np.roll(loop, -1, axis=0) - loop
+    lengths = np.linalg.norm(edges, axis=1)
+    if len(loop) >= 12 and lengths.max() <= 10 * np.median(lengths):
+        return loop
+    target = min(np.median(lengths), lengths.sum() / 2000)
+    counts = np.maximum(per_edge, np.ceil(lengths / target).astype(int))
+    return np.vstack([p + np.outer(np.arange(c) / c, d) for p, d, c in zip(loop, edges, counts)])
+
+
+def _flat_end(loop, i, e, spacing):
+    """The two ends of a straight edge through point ``i`` across the chord direction ``e`` (a box section's leading
+    or trailing edge), or None. Straight to 1e-3 spacings: a round edge that wide curves by far more."""
+    n = len(loop)
+    ends = [i, i]
+    for side, step in enumerate((-1, 1)):
+        d = loop[(i + step) % n] - loop[i]
+        if not d.any() or abs(d @ e) > 0.5 * np.linalg.norm(d):
+            continue
+        d /= np.linalg.norm(d)
+        idx = (i + step * np.arange(1, n // 2)) % n
+        bent = np.abs((loop[idx] - loop[i]) @ np.array([d[1], -d[0]])) > 1e-3 * spacing
+        k = int(np.argmax(bent)) if bent.any() else len(idx)
+        if k:
+            ends[side] = idx[k - 1]
+    return ends if np.linalg.norm(loop[ends[0]] - loop[ends[1]]) >= 2.5 * spacing else None
+
+
 def _airfoil(loop, n_points):
     """Chord line, twist and upper/lower surfaces of a section contour (u = wing normal, v = aft)."""
     loop = np.asarray(loop)
-    n = len(loop)
-    if n < 12:
+    if len(loop) < 3:
         raise FitError("an airfoil contour has too few points")
+    loop = _densify(loop)
+    n = len(loop)
     spacing = S.perimeter(loop) / n
     a = _farthest(loop, S.centroid(loop))
     b = _farthest(loop, loop[a])
@@ -316,9 +346,15 @@ def _airfoil(loop, n_points):
         proj, perp = (loop - le_pt) @ e, (loop - le_pt) @ nrm
         base = np.flatnonzero(proj >= proj.max() - max(0.002 * chord, 1.5 * spacing))
         up_i, low_i = base[np.argmax(perp[base])], base[np.argmin(perp[base])]
+        flat = _flat_end(loop, int(np.argmax(proj)), e, spacing)
+        if flat is not None:
+            up_i, low_i = sorted(flat, key=lambda j: -perp[j])
         te_mid = 0.5 * (loop[up_i] + loop[low_i])
         le_pt = loop[_farthest(loop, te_mid)]
-    le = _farthest(loop, te_mid)
+        flat = _flat_end(loop, _farthest(loop, te_mid), e, spacing)
+        if flat is not None:
+            le_pt = loop[flat].mean(axis=0)
+    le = int(np.argmin(((loop - le_pt) ** 2).sum(axis=1)))
     chord, e, nrm = chord_axes()
     te_thick = np.linalg.norm(loop[up_i] - loop[low_i]) / chord
     if te_thick < max(0.0008, 2.5 * spacing / chord):  # a sharp trailing edge

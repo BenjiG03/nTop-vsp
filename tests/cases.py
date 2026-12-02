@@ -9,8 +9,11 @@ SPHERE_R = 0.05  # m
 PLATE = (0.1, 0.1, 0.002)  # m: chord (x), span (y), thickness (z)
 CONE_HALF_ANGLE = 15.0  # deg
 CONE_LENGTH = 0.1  # m
-MESH_TOL = 0.5e-3  # m (finer takes many GB)
-COARSE_TOL = 2e-3  # m, for the pressure export
+MODEL_CONE_TIP_MM = (0.0, 0.0, 300.0)  # the OpenVSP model's cone, clear of the plate
+MODEL = "model.vsp3"  # the plate (a Wing) and that cone (a Fuselage), written by conftest.py
+SPHERE_MODEL = "sphere.vsp3"  # the sphere (an Ellipsoid)
+# the OpenVSP model of each body: (file, Components index (all, wings, bodies), Body given (else face normals))
+ON_MODEL = {"sphere": (SPHERE_MODEL, 0, True), "plate": (MODEL, 1, False), "cone": (MODEL, 2, True)}
 USER_CP_MAX = 1.5
 DEG = np.radians(1.0)
 
@@ -18,7 +21,7 @@ DEG = np.radians(1.0)
 CASES = (
     ("si_sphere_classical", "si", "sphere", 1, {}),
     ("mesh_sphere_modified", "mesh", "sphere", 0, {}),
-    ("mesh_sphere_export", "mesh", "sphere_coarse", 0, {"Export Pressures": 1}),
+    ("mesh_sphere_export", "mesh", "sphere", 0, {"Export Pressures": 1}),
     ("mesh_sphere_user", "mesh", "sphere", 2, {}),
     ("mesh_plate_classical", "mesh", "plate", 1, {}),
     ("tw_plate", "tw", "plate", 0, {}),
@@ -49,3 +52,43 @@ BASE_CENTER_MM = (100.0, 0.0, -1.0)
 INLET_TOOL = "inlet_tool.py"
 INLET_PARAMS = (("capture_area_m2", 0.001), ("design_mach", 5.0))
 INLET_POINT_MM = (50.0, 0.0, 10.0)
+
+
+def model_script(folder):
+    """vspscript writing MODEL (the plate as a Wing of rectangular sections along +y, uniform chordwise points so
+    the corners are kept; the cone as a Fuselage, a point and a circle skinned straight, at MODEL_CONE_TIP_MM) and
+    SPHERE_MODEL into ``folder``."""
+    chord, span, thick = PLATE
+    tip = [v / 1000.0 for v in MODEL_CONE_TIP_MM]
+    lines = ['    string w = AddGeom( "WING", "" );', '    SetGeomName( w, "Plate" );',
+             '    SetParmVal( w, "Sym_Planar_Flag", "Sym", 0 );',
+             f'    SetParmVal( w, "X_Rel_Location", "XForm", {-chord / 2} );',
+             f'    SetParmVal( w, "Y_Rel_Location", "XForm", {-span / 2} );',
+             "    SetDriverGroup( w, 1, SPAN_WSECT_DRIVER, ROOTC_WSECT_DRIVER, TIPC_WSECT_DRIVER );",
+             f'    SetParmVal( w, "Root_Chord", "XSec_1", {chord} );', f'    SetParmVal( w, "Tip_Chord", "XSec_1", {chord} );',
+             f'    SetParmVal( w, "Span", "XSec_1", {span} );', '    SetParmVal( w, "Sweep", "XSec_1", 0.0 );',
+             "    Update();", "    string ws = GetXSecSurf( w, 0 );",
+             "    for ( int i = 0; i < 2; i++ ) { ChangeXSecShape( ws, i, XS_ROUNDED_RECTANGLE ); string x = GetXSec( ws, i );",
+             f'      SetParmVal( GetXSecParm( x, "RoundedRect_Width" ), {chord} );',
+             f'      SetParmVal( GetXSecParm( x, "RoundedRect_Height" ), {thick} );',
+             '      SetParmVal( GetXSecParm( x, "RoundRectXSec_Radius" ), 0.0 ); }',
+             '    SetParmVal( w, "LECluster", "WingGeom", 1.0 ); SetParmVal( w, "TECluster", "WingGeom", 1.0 );',
+             '    string f = AddGeom( "FUSELAGE", "" );', '    SetGeomName( f, "Cone" );',
+             *(f'    SetParmVal( f, "{c}_Rel_Location", "XForm", {v} );' for c, v in zip("XYZ", tip)),
+             f'    SetParmVal( f, "Length", "Design", {CONE_LENGTH} );', "    string fs = GetXSecSurf( f, 0 );",
+             "    while ( GetNumXSec( fs ) > 2 ) { CutXSec( f, 1 ); }",
+             "    ChangeXSecShape( fs, 0, XS_POINT );", "    ChangeXSecShape( fs, 1, XS_CIRCLE );",
+             f'    SetParmVal( GetXSecParm( GetXSec( fs, 1 ), "Circle_Diameter" ), '
+             f"{float(2 * CONE_LENGTH * np.tan(np.radians(CONE_HALF_ANGLE)))!r} );",
+             "    for ( int i = 0; i < 2; i++ ) { string x = GetXSec( fs, i );",
+             '      SetParmVal( GetXSecParm( x, "AllSym" ), 1 );',
+             *(f'      SetParmVal( GetXSecParm( x, "Top{s}AngleSet" ), 1 ); '
+               f'SetParmVal( GetXSecParm( x, "Top{s}Angle" ), {CONE_HALF_ANGLE} );' for s in "LR"),
+             "    }", '    SetParmVal( f, "CapUMaxOption", "EndCap", 1 );', '    SetParmVal( f, "Tess_W", "Shape", 65 );',
+             "    Update();", f'    WriteVSPFile( "{folder}/{MODEL}", SET_ALL );', "    ClearVSPModel();",
+             '    string s = AddGeom( "ELLIPSOID", "" );', '    SetGeomName( s, "Sphere" );',
+             f'    SetParmVal( s, "X_Rel_Location", "XForm", {-SPHERE_R} );',
+             *(f'    SetParmVal( s, "{c}_Radius", "Design", {SPHERE_R} );' for c in "ABC"),
+             '    SetParmVal( s, "Tess_U", "Shape", 97 ); SetParmVal( s, "Tess_W", "Shape", 97 );',
+             "    Update();", f'    WriteVSPFile( "{folder}/{SPHERE_MODEL}", SET_ALL );', '    Print( "NTVSP_OK" );']
+    return "void main()\n{\n" + "\n".join(lines) + "\n}\n"

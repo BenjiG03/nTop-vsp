@@ -1,4 +1,5 @@
-"""Tangent Wedge on Mesh (VSP) over the full grid: the exposed fins and the body alone.
+"""Tangent Wedge on Mesh (VSP) over the full grid on the thin_exposed OpenVSP model (build_models.py): its fins
+(Wings Only) and its body (Bodies Only), normals from the nTop implicits.
 
     sh build/py.sh validation/rasaero/tangent_wedge_sweep.py
 
@@ -24,15 +25,17 @@ def main():
     g = Graph()
     flight = g.text(f"{sweep.WORK}/flight_all")
     outs = []
-    for name, body, tol in (("tw_fins", rk.boolean(g, "union", rk.fins(g, inner_fraction=1.0), "Exposed Fins"), 1.0),
-                            ("tw_body", rk.body(g), 2.0)):
-        outs.append(rk.call(g, blk, {"Body": body, "Mesh": rk.mesh(g, body, tol), "Flight Condition": flight,
+    model = g.text(f"{sweep.MODELS}/thin_exposed_model")
+    for name, body, comps in (("tw_fins", rk.boolean(g, "union", rk.fins(g, inner_fraction=1.0), "Exposed Fins"), 1),
+                              ("tw_body", rk.body(g), 2)):
+        outs.append(rk.call(g, blk, {"OpenVSP Model": model, "Components": g.choice(list(a.MESH_COMPONENTS), comps),
+                                     "Body": body, "Flight Condition": flight,
                                      "Working Directory": g.file_path(sweep.WORK), "Case Name": g.text(name)}, name))
     res, log, dt = rk.run(g, [blk], g.block("core.group<any>", "group", outs, "Results"), "group",
                           os.path.join(sweep.WORK, "tangent_wedge.ntop"))
     print(f"{dt:.0f} s, output {'yes' if res else 'no'}")
     for line in log.splitlines():
-        if "[E]" in line or "on mesh:" in line:
+        if "[E]" in line or "wetted area" in line:
             print(line[:250])
 
 

@@ -80,12 +80,12 @@ Command blocks.
 | Body Lift (VSP) | results path | fuselage normal force: slender-body nose lift, optional viscous crossflow |
 | RASAero II (VSP) | results path | RASAero II on a rocket's OpenVSP model |
 | Modified Newtonian (VSP) | results path | Newtonian forces by nTop Surface Integrals |
-| Modified Newtonian on Mesh (VSP) | results path | the same pressure, integrated over a mesh (much faster) |
-| Tangent Wedge on Mesh (VSP) | results path | oblique shock or Taylor-Maccoll cone windward, Prandtl-Meyer leeward |
+| Modified Newtonian on Mesh (VSP) | results path | the same pressure, summed over an OpenVSP model's faces (much faster) |
+| Tangent Wedge on Mesh (VSP) | results path | oblique shock or Taylor-Maccoll cone windward, Prandtl-Meyer leeward, on an OpenVSP model's faces |
 | Modified Newtonian Pressure (VSP) | scalar field | static pressure (Pa) of one case on the body |
 | Surface Pressure (VSP) | Scalar Point Map | exported static pressure (Pa) of one case |
 | Surface Pressure Jump (VSP) | Scalar Point Map | VSPAERO thin-surface pressure jump plus a Reference Pressure |
-| Viscous Correction (VSP) | results path | skin friction at every condition, summed over a mesh |
+| Viscous Correction (VSP) | results path | skin friction at every condition, summed over an OpenVSP model's faces |
 | Aero Coefficients (VSP) | results path | six coefficient lists from anywhere |
 | Aero Contribution (VSP) and its wrappers | text | one analysis's share of the database: Use, Mach range, Scale |
 | Base Drag Contribution (VSP) | text | base pressure law times a given base area, as a contribution |
@@ -191,10 +191,12 @@ coefficient table. The fitted design is within 1 to 2% of hand-written designs.
 - **Modified Newtonian (VSP)**: Cp = Cp_max max(−n·V, 0)², n the unit gradient of the body's field; one Surface
   Integral per component. Cp_max: Rayleigh pitot (Modified), 2 (Classical) or a **Cp Max Field**. No
   self-shadowing.
-- **Modified Newtonian on Mesh (VSP)**: the same pressure from the implicit **Body**, integrated over a **Mesh** of it
-  by `run_newtonian_mesh.py`. The log reports how well the Body's normals match the Mesh; under half the area
-  within 25° is an error (a misplaced or wrongly scaled mesh). An OpenVSP Model Mesh is accepted (CN within 1 to 4%,
-  CA about 10% of nTop's mesh).
+- **The mesh blocks** (Modified Newtonian on Mesh, Tangent Wedge on Mesh, Viscous Correction) take an **OpenVSP
+  Model**: OpenVSP's CompGeom trims the components, and **Components** picks the exposed wings, bodies (every other
+  component) or both (`run_newtonian_mesh.py model_faces`). Normals are the faces' own, exact on flat faces; on
+  curved bodies give the optional **Body** (its gradient), as faceted OpenVSP noses can double CA. With a Body, the
+  log reports how well its normals match the faces; under half the area within 25° is an error. Needs `VSP_PATH`.
+- **Modified Newtonian on Mesh (VSP)**: the same pressure, summed over the faces.
 - **Tangent Wedge on Mesh (VSP)** (`local_methods.py`): windward **Tangent Wedge** (exact oblique shock) or **Tangent
   Cone** (Taylor-Maccoll, tabulated per Mach), rising as sin²δ to Cp_max above detachment; leeward Prandtl-Meyer or
   Newtonian shadow; strongly turned faces blend to **Separated Faces**. Supersonic only. Use it for thin surfaces:
@@ -202,8 +204,9 @@ coefficient table. The fitted design is within 1 to 2% of hand-written designs.
   Mach 3 to 5. The faces use Cp tabulated against sin δ per Mach (2 × 2048 points, a node at detachment; within
   2e-6 of the exact law); the bridge above detachment is exact.
 - **Viscous Correction (VSP)**: skin friction at the Newtonian (or freestream) edge state, Eckert laminar, van
-  Driest II turbulent, sudden transition, summed over a **Mesh** of the **Body** (`run_viscous_mesh.py`). The edge
-  state is computed once per (Mach, alpha, beta); each altitude adds only its Reynolds numbers.
+  Driest II turbulent, sudden transition, summed over the faces (`run_viscous_mesh.py`); running lengths start at
+  each component's most upstream point. The edge state is computed once per (Mach, alpha, beta); each altitude adds
+  only its Reynolds numbers.
 
 Axes: x along **Aft Axis**, z toward **Up Axis**. Modified Newtonian (VSP) writes
 `<Flight Condition>_<Case Name>.ntvsp.coefficients.csv`, the mesh blocks `<Case Name>.ntvsp.coefficients.csv` in the

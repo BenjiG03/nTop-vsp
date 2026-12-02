@@ -29,7 +29,7 @@ import buildup_blocks as bb  # noqa: E402
 import drag_blocks as d  # noqa: E402
 import fit_blocks as fb  # noqa: E402
 import model_blocks as mb  # noqa: E402
-from ntopfile import NONE, Graph, InputSpec, ModelInput, save_host  # noqa: E402
+from ntopfile import Graph, InputSpec, ModelInput, save_host  # noqa: E402
 from vsp_ntop.ntopcl import run_notebook  # noqa: E402
 
 LENGTH, AREA, ANGLE = {"length": 1}, {"length": 2}, {"angle": 1}
@@ -43,7 +43,7 @@ TRUTH_NOTEBOOK = os.path.join(RUNS, "truth.ntop")
 R = 0.010  # body radius (m)
 BODY = 0.10  # cylinder length (m)
 THICK = 0.0015  # fin thickness (m)
-MESH_TOL = 0.5e-3
+FIN_AXES = ((0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0))
 CONFIGS = {"A": (12.0, 0.020, 0.030), "B": (15.0, 0.026, 0.024), "C": (10.0, 0.015, 0.036), "D": (13.0, 0.022, 0.028)}
 TRAIN = ("A", "B", "C")
 CFD_GRID = ((1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0), tuple(range(-2, 18, 2)))
@@ -81,7 +81,8 @@ class Builder:
         self.g = Graph()
         self.blocks = {k: f() for k, f in (
             ("flight", a.flight_block), ("tw", a.tangent_wedge_mesh_block), ("newton", a.newtonian_mesh_block),
-            ("fuselage", mb.fuselage_block), ("model", mb.model_block), ("lift", d.body_lift_block),
+            ("fuselage", mb.fuselage_block), ("wing", mb.wing_block), ("model", mb.model_block),
+            ("lift", d.body_lift_block),
             ("contribution", bb.coefficients_contribution_block), ("base", fb.base_drag_block),
             ("database", bb.database_block), ("reference", fb.reference_block), ("case", fb.fit_case_block),
             ("fit", fb.fit_block), ("apply", fb.apply_block))}
@@ -106,7 +107,8 @@ class Builder:
                             top=False)
 
     def geometry(self, name):
-        """(fuselage, fins) implicits: cone nose + cylinder, four plate fins at the tail (root 1 mm into the body)."""
+        """(fuselage, [fins]) implicits: cone nose + cylinder, four plate fins at the tail along FIN_AXES (root 1 mm
+        into the body)."""
         g = self.g
         nose, length, span, chord = dims(name)
         mm = 1000.0
@@ -119,17 +121,11 @@ class Builder:
         mid = (R - 0.001 + reach / 2) * mm
         xc = (length - chord / 2) * mm
         fins = []
-        for sy, sz in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        for _, sy, sz in FIN_AXES:
             size = (chord, reach, THICK) if sy else (chord, THICK, reach)
             fins.append(g.block("box<point,real,real,real>", "box", [g.point(xc, sy * mid, sz * mid)]
                                 + [g.real(v, LENGTH) for v in size], top=False))
-        return fus, self.union(fins, f"{name} Fins")
-
-    def mesh(self, body, name):
-        g = self.g
-        return g.block("implicit_to_mesh<implicit,real,real,bool,bool>[2.5.0]", "mesh",
-                       [body, g.real(MESH_TOL, LENGTH), NONE, g.boolean(True), g.boolean(False)], name,
-                       top=False)
+        return fus, fins
 
     def flight(self, name, grid, wd, tag):
         g = self.g
@@ -146,15 +142,15 @@ class Builder:
     def methods(self, name, fl, wd, tag, shapes):
         """The five contributions of one configuration on flight condition ``fl``."""
         g = self.g
-        fus, fins, fus_mesh, fin_mesh, model = shapes
+        fus, fins, model = shapes
         run = lambda m: {"Working Directory": wd, "Case Name": self.text(f"{tag}_{name}_{m}")}  # noqa: E731
-        cone = self.call("tw", {"Body": fus, "Mesh": fus_mesh, "Flight Condition": fl,
+        part = lambda i: lambda g: g.choice(list(a.MESH_COMPONENTS), i)  # noqa: E731  (1 wings, 2 bodies)
+        cone = self.call("tw", {"OpenVSP Model": model, "Components": part(2), "Body": fus, "Flight Condition": fl,
                                 "Impact Method": lambda g: g.choice(list(a.TW_IMPACT), 1), **run("cone")},
                          f"{name} {tag} tangent cone")
-        wedge = self.call("tw", {"Body": fins, "Mesh": fin_mesh, "Flight Condition": fl, **run("wedge")},
-                          f"{name} {tag} tangent wedge")
-        newton = self.call("newton", {"Body": fins, "Mesh": fin_mesh, "Flight Condition": fl, **run("newtonian")},
-                           f"{name} {tag} Newtonian")
+        on_fins = {"OpenVSP Model": model, "Components": part(1), "Body": fins, "Flight Condition": fl}
+        wedge = self.call("tw", {**on_fins, **run("wedge")}, f"{name} {tag} tangent wedge")
+        newton = self.call("newton", {**on_fins, **run("newtonian")}, f"{name} {tag} Newtonian")
         lift = self.call("lift", {"OpenVSP Model": model, "Flight Condition": fl, **run("slender")},
                          f"{name} {tag} slender body")
         _, length, _, _ = dims(name)
@@ -169,9 +165,18 @@ class Builder:
         fus, fins = self.geometry(name)
         component = self.call("fuselage", {"Bodies": self.lst("implicit", [fus]), "Names": self.lst("text", [self.text(
             "Body")]), "Working Directory": wd, "Case Name": self.text(f"{name}_fuselage")}, f"{name} OpenVSP Fuselage")
-        model = self.call("model", {"Components": self.lst("text", [component]), "Working Directory": wd,
+        g = self.g
+        wing = self.call("wing", {  # box sections kept blunt; fine chordwise points at the ends keep the flat LE
+            "Bodies": self.lst("implicit", fins), "Names": self.lst("text", [self.text("Fin")]),
+            "Set": lambda g: g.choice(list(mb.SETS), 2),
+            "Span Axes": self.lst("vector", [g.vector(*v) for v in FIN_AXES]),
+            "Symmetry": lambda g: g.choice(list(mb.SYMMETRY), 0),
+            "Trailing Edge": lambda g: g.choice(["Sharp", "As sliced"], 1),
+            "Tess W": g.integer(65), "LE Clustering": g.real(0.1), "TE Clustering": g.real(0.1),
+            "Working Directory": wd, "Case Name": self.text(f"{name}_fins")}, f"{name} OpenVSP Fins")
+        model = self.call("model", {"Components": self.lst("text", [component, wing]), "Working Directory": wd,
                                     "Case Name": self.text(f"{name}_model")}, f"{name} OpenVSP Model")
-        return fus, fins, self.mesh(fus, f"{name} Fuselage Mesh"), self.mesh(fins, f"{name} Fin Mesh"), model
+        return fus, self.union(fins, f"{name} Fins"), model
 
     def save(self, path, outputs, inputs):
         out = self.g.block("core.group<any>", "group", outputs, "Results")
@@ -206,8 +211,8 @@ def example_notebook():
               "tables (`examples/aero_fit/<X>_cfd.csv`, made by `validation/aero_fit/study.py` from a known recipe "
               "of these methods plus an unmodelled lift and noise; Cm about the nose tip). D is held out: the recipe "
               "is applied to its methods.\n\nMethods (contribution Names are the recipe's): Body_Cone (Tangent "
-              "Wedge on Mesh, tangent cone, fuselage), Body_Slender (Body Lift), Fin_Wedge (Tangent Wedge on Mesh, "
-              "fins), Fin_Newtonian (Modified Newtonian on Mesh, fins), Base (Base Drag Contribution, Fleeman).")
+              "Wedge on Mesh, tangent cone, the model's bodies), Body_Slender (Body Lift), Fin_Wedge (Tangent Wedge on "
+              "Mesh, the model's wings), Fin_Newtonian (Modified Newtonian on Mesh, wings), Base (Base Drag Contribution, Fleeman).")
     wd = g.block("core.var<file_path>", "file_path", [ModelInput(0)], "Working Directory")
     tables = g.block("core.var<file_path>", "file_path", [ModelInput(1)], "Reference Folder")
     cases, held = [], None

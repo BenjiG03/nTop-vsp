@@ -1,10 +1,11 @@
-"""Skin-friction forces and moments of an implicit body at every flight condition, summed over nTop's mesh of it.
+"""Skin-friction forces and moments at every flight condition, summed over the exposed faces of an OpenVSP model's
+wings, bodies or both (``run_newtonian_mesh model_faces`` lists them).
 
     python -m vsp_ntop.run_viscous_mesh SETTINGS_FILE
 
 Edge state from the inviscid Cp (Modified Newtonian, or the freestream); laminar Blasius at Eckert's reference
-temperature, turbulent van Driest II (White), sudden transition; running length downstream of the body's most upstream
-point over the cosine of the face's inclination; shear along the freestream projected on the face, fading out
+temperature, turbulent van Driest II (White), sudden transition; running length downstream of the most upstream point of
+the face's component, over the cosine of the face's inclination; shear along the freestream projected on the face, fading out
 between 30 and 60 degrees leeward. Everything but the Reynolds numbers is computed once per (Mach, alpha, beta)."""
 from __future__ import annotations
 
@@ -16,8 +17,7 @@ import pandas as pd
 from . import mesh_kernels as mk
 from .common import DriverError, Log, Settings, main_wrapper, write_table
 from .flight import Flight
-from .run_newtonian_mesh import (CP_MAX_MODES, MM, cp_max, face_normals, faces, frame, read_stl, read_values,
-                                 unit_normals)
+from .run_newtonian_mesh import CP_MAX_MODES, MM, cp_max, faces_kept, frame, model_mesh, read_stl
 
 HEADER = ("Mach", "Altitude", "AoA", "Beta", "CA", "CY", "CN", "Cl", "Cm", "Cn", "Sref", "Bref", "Cref", "Xref", "Yref",
           "Zref")
@@ -85,24 +85,26 @@ def main(settings_path):
     stale = base + ".ntvsp.mesh_cp_max.csv"
     if mode != "user" and os.path.isfile(stale):
         os.remove(stale)
-    stl = base + ".ntvsp.mesh.stl"
-    c_mm, s_mm2 = faces(stl)
-    cp_max_field, gradient = read_values(base, c_mm, mode == "user")
-    centroids, vector_areas = c_mm * MM, s_mm2 * MM * MM
-    _, flipped = face_normals(vector_areas, centroids)
-    if flipped:
-        vector_areas = -vector_areas
-        log("note: the mesh's faces point inward (negative enclosed volume); they are turned round")
-    normals = unit_normals(gradient, vector_areas, log)
-    vertices = np.unique(read_stl(stl).reshape(-1, 3), axis=0) * MM
+    centroids, vector_areas, normals, cp_max_field, parts = model_mesh(s, base, mode == "user", log)
+    tri = read_stl(base + ".ntvsp.mesh.stl")
+    tri = tri[faces_kept(tri)] * MM
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
     n_inv = len(conds.drop_duplicates(KEY))
-    log(f"viscous correction on mesh: {len(c_mm)} faces; {len(conds)} of {len(fl.table)} conditions in Mach "
+    log(f"viscous correction on the OpenVSP model ({s.text('components')}): {len(centroids)} faces in "
+        f"{parts.max() + 1} components; {len(conds)} of {len(fl.table)} conditions in Mach "
         f"[{lo:g}, {hi:g}) ({n_inv} Mach, alpha, beta); edge Cp {inviscid}"
         + (f" (Cp_max {mode})" if inviscid == "newtonian" else "") + f"; {layer} boundary layer, "
         + ("adiabatic wall" if wall_t <= 0.0 else f"wall at {wall_t:g} K"))
-    out = friction(centroids, vector_areas, normals, vertices, cp_max_field, conds, mode, inviscid, axes, fl.ref,
-                   LAYERS[layer](s), wall_t)
+    out = None
+    for p in range(parts.max() + 1):  # each component's running lengths start at its own most upstream point
+        k = parts == p
+        one = friction(centroids[k], vector_areas[k], normals[k], np.unique(tri[k].reshape(-1, 3), axis=0),
+                       None if cp_max_field is None else cp_max_field[k], conds, mode, inviscid, axes, fl.ref,
+                       LAYERS[layer](s), wall_t)
+        if out is None:
+            out = one
+        else:
+            out[list(HEADER[4:10])] += one[list(HEADER[4:10])]
     write_table(base + ".ntvsp.coefficients.csv", out)
     log("done")
     log.close()

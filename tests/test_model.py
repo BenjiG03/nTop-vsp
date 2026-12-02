@@ -68,3 +68,20 @@ def test_tilted_fin(tmp_path, span):
         assert abs(st.twist) < 0.05
         assert st.chord == pytest.approx(0.1 - 0.2 * (st.z - 0.05), rel=2e-3)
         assert frame.point(st.le[0], st.le[1], st.z)[0] == pytest.approx(0.3 + 0.4 * st.z, abs=2e-4)
+
+
+@pytest.mark.parametrize("corners, te_thick", [([(-5, -50), (5, -50), (5, 50), (-5, 50)], 0.1),
+                                              ([(-0.25, -50), (0.25, -50), (0.25, 50), (-0.25, 50)], 0.005),
+                                              ([(0, -50), (1, 0), (0, 50), (-1, 0)], 0.0)])
+@pytest.mark.parametrize("twist", [0.0, 4.0])
+def test_polygon_section(corners, te_thick, twist):
+    """Box and diamond sections arrive as their corners only: the chord runs between the middles of a box's flat
+    ends, and the twist is the section's."""
+    a = np.radians(twist)
+    loop = np.array(corners, float) * 1e-3 @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+    le, chord, tw, upper, lower, thick, te = F._airfoil(loop, 41)
+    assert chord == pytest.approx(0.1, rel=2e-3)
+    assert tw == pytest.approx(twist, abs=1e-3)
+    assert te == pytest.approx(te_thick, abs=1e-4)
+    assert np.allclose(le, np.array([0, -0.05]) @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]),
+                       atol=1e-6)

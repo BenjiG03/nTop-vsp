@@ -34,6 +34,20 @@ def test_reference_table_aliases(results):
     assert "coefficients = CL;CD" in info
 
 
+def test_unused_case_input_is_empty(results):
+    """Aero Fit Case inputs left at their `none` default reach the driver as empty, not as a file named none."""
+    lines = open(os.path.join(WORK, "fit.ntvsp.settings.txt")).read().splitlines()
+    cases = {}
+    for line in lines:
+        key, _, value = line.partition(" = ")
+        if key == "case.name":
+            name = value
+        elif key in ("case.flight", "case.database"):
+            cases.setdefault(name, {})[key] = value.strip()
+    assert cases["plate"]["case.database"] == "" and cases["plate"]["case.flight"]
+    assert cases["plate_db"]["case.flight"] == "" and cases["plate_db"]["case.database"]
+
+
 def test_fit_recovers_the_mix(results):
     recipe = json.load(open(os.path.join(WORK, "fit.ntvsp.recipe.json")))
     assert [c["name"] for c in recipe["training"]["cases"]] == ["plate", "plate_db"]

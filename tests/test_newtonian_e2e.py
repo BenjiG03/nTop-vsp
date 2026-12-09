@@ -6,10 +6,8 @@ import csv
 
 import numpy as np
 import pytest
-from scipy.integrate import solve_ivp
-from scipy.optimize import brentq
 
-from analytic import GAMMA, cp_max_rayleigh, deflection, oblique_shock_cp, prandtl_meyer_cp
+from analytic import cone, cp, cp_max_rayleigh, oblique_shock_cp, prandtl_meyer_cp
 from cases import ALPHAS, MACHS, PLATE, SPHERE_R, SREF, USER_CP_MAX
 
 pytestmark = pytest.mark.e2e
@@ -75,7 +73,8 @@ def test_cp_max_file_only_for_user_defined(results):
 
 
 @pytest.mark.parametrize("case", ["si_sphere_classical", "mesh_sphere_modified", "mesh_sphere_user",
-                                  "mesh_plate_classical", "tw_plate", "tw_cone", "mesh_sphere_export"])
+                                  "mesh_plate_classical", "tw_plate", "tw_cone", "mesh_sphere_export", "se_diamond",
+                                  "se_cone"])
 def test_aero_database_matches_table(results, case):
     """Coefficients Contribution -> Aero Database on the same flight condition gives back the table's CL and CD."""
     for key in (case, "db_" + case):
@@ -100,37 +99,6 @@ def test_aero_database_sphere_drag(results):
 
 # --- tangent cone
 
-def taylor_maccoll_cone_cp(mach, cone_deg, g=GAMMA):
-    """Surface Cp of the sharp cone of half angle ``cone_deg`` at zero incidence: the Taylor-Maccoll equation
-    integrated in theta from a trial conical shock to where V_theta vanishes (the surface), the shock angle found by
-    root finding."""
-    def surface(beta):
-        mn = mach * np.sin(beta)
-        delta = deflection(mach, beta, g)
-        mn2 = np.sqrt((1.0 + 0.5 * (g - 1.0) * mn**2) / (g * mn**2 - 0.5 * (g - 1.0)))
-        v = (2.0 / ((g - 1.0) * (mn2 / np.sin(beta - delta)) ** 2) + 1.0) ** -0.5
-
-        def f(theta, y):
-            vr, vt = y
-            a = 0.5 * (g - 1.0) * (1.0 - vr * vr - vt * vt)
-            return [vt, (vt * vt * vr - a * (2.0 * vr + vt / np.tan(theta))) / (a - vt * vt)]
-
-        wall = lambda theta, y: y[1]  # noqa: E731
-        wall.terminal = True
-        sol = solve_ivp(f, (beta, 1e-6), [v * np.cos(beta - delta), -v * np.sin(beta - delta)], events=wall,
-                        rtol=1e-12, atol=1e-14)
-        cone, vr = sol.t_events[0][0], sol.y_events[0][0][0]
-        m_c2 = 2.0 / (g - 1.0) * vr * vr / (1.0 - vr * vr)
-        p0 = lambda m2: (1.0 + 0.5 * (g - 1.0) * m2) ** (g / (g - 1.0))  # noqa: E731
-        total = (((g + 1) * mn**2 / ((g - 1) * mn**2 + 2)) ** (g / (g - 1))
-                 * ((g + 1) / (2 * g * mn**2 - (g - 1))) ** (1 / (g - 1)))
-        return cone, 2.0 / (g * mach**2) * (p0(mach**2) * total / p0(m_c2) - 1.0)
-
-    target, mu = np.radians(cone_deg), np.arcsin(1.0 / mach)
-    beta = brentq(lambda b: surface(b)[0] - target, mu + 1e-6, max(target, mu) + np.radians(25.0), xtol=1e-12)
-    return surface(beta)[1]
-
-
 @pytest.mark.parametrize("table", ["tw_cone"], indirect=True)
 def test_tangent_cone_on_a_cone(table):
     """A sharp cone at zero incidence: the tangent cone gives the exact cone pressure on every face, the base none."""
@@ -138,7 +106,7 @@ def test_tangent_cone_on_a_cone(table):
     base = np.pi * (CONE_LENGTH * np.tan(np.radians(CONE_HALF_ANGLE))) ** 2 / SREF
     rows = [r for r in by_condition(table) if r["AoA"] == 0.0]
     for r in rows:
-        expected = taylor_maccoll_cone_cp(r["Mach"], CONE_HALF_ANGLE) * base
+        expected = cp(cone(r["Mach"], np.radians(CONE_HALF_ANGLE))[1], r["Mach"]) * base
         assert r["CA"] == pytest.approx(expected, rel=1e-2), f"Mach {r['Mach']}"
         assert abs(r["CN"]) < 1e-3 * expected
 
@@ -178,7 +146,7 @@ def test_pressure_export_newtonian_sphere(results):
 
 def test_pressure_files_only_when_exported(results):
     exported = {f.split(".ntvsp.")[0] for f in results["_files"] if ".ntvsp.pressure" in f}
-    assert exported == {"mesh_sphere_export", "fake"}
+    assert exported == {"mesh_sphere_export", "se_diamond", "fake"}
 
 
 def _reads(results):

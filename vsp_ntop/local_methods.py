@@ -1,6 +1,7 @@
 """Local-inclination pressure laws for the mesh driver (``run_newtonian_mesh``), after hypanel's ``methods.py``."""
 from __future__ import annotations
 
+import numba as nb
 import numpy as np
 
 SEPARATION = (np.radians(30.0), np.radians(60.0))
@@ -78,51 +79,56 @@ def expansion_cp(delta, mach, gamma=1.4, separated="freestream"):
     return cp + (floor - cp) * w
 
 
-def _normal_shock_total_pressure_ratio(mn, gamma):
-    """p02 / p01 across a normal shock of upstream Mach ``mn`` (array, >= 1)."""
-    m2 = np.maximum(mn, 1.0) ** 2
+@nb.njit(cache=True)
+def normal_shock_total(mn, gamma):
+    """p02 / p01 across a normal shock of upstream Mach ``mn`` (1 below Mach 1)."""
+    m2 = max(mn, 1.0) ** 2
     a = (gamma + 1.0) * m2 / (2.0 + (gamma - 1.0) * m2)
     b = (gamma + 1.0) / (2.0 * gamma * m2 - (gamma - 1.0))
     return a ** (gamma / (gamma - 1.0)) * b ** (1.0 / (gamma - 1.0))
 
 
+@nb.njit(cache=True)
+def _tm_slope(theta, vr, t, vt0, gamma):
+    """Taylor-Maccoll (d theta, d V_r) per unit of t, V_theta = vt0 (1 - s^2) with s = smoothstep(t)."""
+    s = t * t * (3.0 - 2.0 * t)
+    vt = vt0 * (1.0 - s * s)
+    a2 = 0.5 * (gamma - 1.0) * (1.0 - vr * vr - vt * vt)
+    dtheta = (a2 - vt * vt) / (vt * vt * vr - a2 * (2.0 * vr + vt / np.tan(theta)))
+    k = -vt0 * 2.0 * s * 6.0 * t * (1.0 - t)
+    return dtheta * k, vt * dtheta * k
+
+
+@nb.njit(parallel=True, cache=True)
 def _cones_from_shocks(beta, mach, gamma, steps=400):
     """(cone half angle, surface Cp) behind conical shocks of angle ``beta`` (array): the Taylor-Maccoll equation
     integrated from the shock to the cone surface by RK4 in V_theta (hypanel's ``conical.cone_from_shock``)."""
-    sb = np.sin(beta)
-    mn = np.maximum(mach * sb, 1.0)
-    delta = np.arctan2(2.0 * ((mach * sb) ** 2 - 1.0) / np.tan(beta), mach**2 * (gamma + np.cos(2.0 * beta)) + 2.0)
-    mn2 = np.sqrt((1.0 + 0.5 * (gamma - 1.0) * mn**2) / (gamma * mn**2 - 0.5 * (gamma - 1.0)))
-    m2 = mn2 / np.maximum(np.sin(beta - delta), 1e-6)
-    speed = (2.0 / ((gamma - 1.0) * m2**2) + 1.0) ** -0.5
-    vt0 = -speed * np.sin(beta - delta)
-
-    def rates(theta, vr, vt):
-        a2 = 0.5 * (gamma - 1.0) * (1.0 - vr**2 - vt**2)
-        dtheta = (a2 - vt**2) / (vt**2 * vr - a2 * (2.0 * vr + vt / np.tan(theta)))
-        return dtheta, vt * dtheta
-
-    def slope(theta, vr, t):
-        s = t * t * (3.0 - 2.0 * t)
-        dt, dv = rates(theta, vr, vt0 * (1.0 - s * s))
-        k = -vt0 * 2.0 * s * 6.0 * t * (1.0 - t)
-        return dt * k, dv * k
-
+    theta_out, cp_out = np.empty(beta.size), np.empty(beta.size)
     h = 1.0 / steps
-    theta, vr = beta.copy(), speed * np.cos(beta - delta)
-    for i in range(steps):
-        t = i * h
-        k1 = slope(theta, vr, t)
-        k2 = slope(theta + 0.5 * h * k1[0], vr + 0.5 * h * k1[1], t + 0.5 * h)
-        k3 = slope(theta + 0.5 * h * k2[0], vr + 0.5 * h * k2[1], t + 0.5 * h)
-        k4 = slope(theta + h * k3[0], vr + h * k3[1], t + h)
-        theta = theta + h / 6.0 * (k1[0] + 2.0 * k2[0] + 2.0 * k3[0] + k4[0])
-        vr = vr + h / 6.0 * (k1[1] + 2.0 * k2[1] + 2.0 * k3[1] + k4[1])
-    v2 = np.clip(vr**2, 1e-6, 1.0 - 1e-6)
-    mach_c = np.sqrt(2.0 / (gamma - 1.0) * v2 / (1.0 - v2))
-    p0 = lambda m: (1.0 + 0.5 * (gamma - 1.0) * m**2) ** (gamma / (gamma - 1.0))  # noqa: E731
-    ratio = p0(mach) * _normal_shock_total_pressure_ratio(mn, gamma) / p0(mach_c)
-    return theta, 2.0 / (gamma * mach**2) * (ratio - 1.0)
+    p0 = lambda m: (1.0 + 0.5 * (gamma - 1.0) * m * m) ** (gamma / (gamma - 1.0))  # noqa: E731
+    for k in nb.prange(beta.size):
+        b = beta[k]
+        sb = np.sin(b)
+        mn = max(mach * sb, 1.0)
+        delta = np.arctan2(2.0 * ((mach * sb) ** 2 - 1.0) / np.tan(b), mach**2 * (gamma + np.cos(2.0 * b)) + 2.0)
+        mn2 = np.sqrt((1.0 + 0.5 * (gamma - 1.0) * mn**2) / (gamma * mn**2 - 0.5 * (gamma - 1.0)))
+        m2 = mn2 / max(np.sin(b - delta), 1e-6)
+        speed = (2.0 / ((gamma - 1.0) * m2**2) + 1.0) ** -0.5
+        vt0 = -speed * np.sin(b - delta)
+        theta, vr = b, speed * np.cos(b - delta)
+        for i in range(steps):
+            t = i * h
+            a1, b1 = _tm_slope(theta, vr, t, vt0, gamma)
+            a2, b2 = _tm_slope(theta + 0.5 * h * a1, vr + 0.5 * h * b1, t + 0.5 * h, vt0, gamma)
+            a3, b3 = _tm_slope(theta + 0.5 * h * a2, vr + 0.5 * h * b2, t + 0.5 * h, vt0, gamma)
+            a4, b4 = _tm_slope(theta + h * a3, vr + h * b3, t + h, vt0, gamma)
+            theta += h / 6.0 * (a1 + 2.0 * a2 + 2.0 * a3 + a4)
+            vr += h / 6.0 * (b1 + 2.0 * b2 + 2.0 * b3 + b4)
+        v2 = min(max(vr * vr, 1e-6), 1.0 - 1e-6)
+        mach_c = np.sqrt(2.0 / (gamma - 1.0) * v2 / (1.0 - v2))
+        theta_out[k] = theta
+        cp_out[k] = 2.0 / (gamma * mach**2) * (p0(mach) * normal_shock_total(mn, gamma) / p0(mach_c) - 1.0)
+    return theta_out, cp_out
 
 
 def cone_table(mach, gamma=1.4, points=320, thin_points=64):

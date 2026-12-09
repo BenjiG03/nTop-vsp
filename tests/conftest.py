@@ -19,8 +19,8 @@ sys.path.insert(0, HERE)
 
 from cases import *  # noqa: E402,F401,F403
 from analytic import plate_reference  # noqa: E402
-from cases import (CASES, FAKE_JUMP, FIT_GRID, FIT_TABLE, FIT_WEIGHTS, INLET_TOOL, MODEL, PLATE,  # noqa: E402
-                   SPHERE_MODEL, SREF, model_script)
+from cases import (CASES, DIAMOND_MODEL, FAKE_JUMP, FIT_GRID, FIT_TABLE, FIT_WEIGHTS, INLET_TOOL,  # noqa: E402
+                   MODEL, PLATE, SPHERE_MODEL, SREF, model_script)
 from vsp_ntop.ntopcl import NTOPCL, run_notebook  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
@@ -66,7 +66,7 @@ def results():
     with open(script, "w") as f:
         f.write(model_script(WORK))
     subprocess.run([os.path.join(VSP, "vspscript.exe"), "-script", script], cwd=WORK, capture_output=True, timeout=300)
-    for model in (MODEL, SPHERE_MODEL):
+    for model in (MODEL, SPHERE_MODEL, DIAMOND_MODEL):
         if not os.path.isfile(os.path.join(WORK, model)):
             pytest.fail(f"OpenVSP ({VSP}) did not write {model}")
     log = run()

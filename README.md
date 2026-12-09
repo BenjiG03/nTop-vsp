@@ -82,6 +82,7 @@ Command blocks.
 | Modified Newtonian (VSP) | results path | Newtonian forces by nTop Surface Integrals |
 | Modified Newtonian on Mesh (VSP) | results path | the same pressure, summed over an OpenVSP model's faces (much faster) |
 | Tangent Wedge on Mesh (VSP) | results path | oblique shock or Taylor-Maccoll cone windward, Prandtl-Meyer leeward, on an OpenVSP model's faces |
+| Shock-Expansion on Mesh (VSP) | results path | streamlines traced on OpenVSP's surface grids, marched through expansions and shocks |
 | Modified Newtonian Pressure (VSP) | scalar field | static pressure (Pa) of one case on the body |
 | Surface Pressure (VSP) | Scalar Point Map | exported static pressure (Pa) of one case |
 | Surface Pressure Jump (VSP) | Scalar Point Map | VSPAERO thin-surface pressure jump plus a Reference Pressure |
@@ -203,6 +204,11 @@ coefficient table. The fitted design is within 1 to 2% of hand-written designs.
   on a slender body it over-predicts crossflow lift several times. On the rocket's fins it is within 3% of SU2 at
   Mach 3 to 5. The faces use Cp tabulated against sin δ per Mach (2 × 2048 points, a node at detachment; within
   2e-6 of the exact law); the bridge above detachment is exact.
+- **Shock-Expansion on Mesh (VSP)** (`run_shock_expansion.py`, `shock_expansion.py`): each cell's surface
+  streamline is traced upstream on its component's OpenVSP (u, w) grid (`vspgrid.py`) to a ridge (tangent wedge), a
+  tip or stagnation point (tangent cone), then marched through Prandtl-Meyer turns and compression-corner shocks.
+  A sharp ridge past detachment is sonic at the corner, behind a normal shock. Forces sum CompGeom's exposed faces,
+  each with its cell's Cp; no junction flow or shadowing. Validation: `validation/shock_expansion/results/REPORT.md`.
 - **Viscous Correction (VSP)**: skin friction at the Newtonian (or freestream) edge state, Eckert laminar, van
   Driest II turbulent, sudden transition, summed over the faces (`run_viscous_mesh.py`); running lengths start at
   each component's most upstream point. The edge state is computed once per (Mach, alpha, beta); each altitude adds
@@ -219,10 +225,11 @@ skip the per-run Python and numba start-up (about 1 to 2 s).
 
 ## Surface pressures
 
-**Export Pressures** (Off by default) on VSPAERO Analysis, Modified Newtonian on Mesh and Tangent Wedge on Mesh
-writes one point map per flight condition case: `<Case Name>.ntvsp.pressure.<Case>.csv` (p_inf + q Cp, Pa) and, for
-VSPAERO's thin surfaces, `.pressure_jump.<Case>.csv` (q ΔCp). Read them with **Surface Pressure (VSP)** or **Surface
-Pressure Jump (VSP)**, which adds a required **Reference Pressure**. Case numbers are the Case column of
+**Export Pressures** (Off by default) on VSPAERO Analysis and the Modified Newtonian, Tangent Wedge and
+Shock-Expansion on Mesh blocks writes one point map per flight condition case:
+`<Case Name>.ntvsp.pressure.<Case>.csv` (p_inf + q Cp, Pa) and, for VSPAERO's thin surfaces,
+`.pressure_jump.<Case>.csv` (q ΔCp). Read them with **Surface Pressure (VSP)** or **Surface Pressure Jump (VSP)**,
+which adds a required **Reference Pressure**. Case numbers are the Case column of
 `<Flight Condition>.ntvsp.flight.csv`. Modified Newtonian's pressure is the field of **Modified Newtonian Pressure
 (VSP)**; Body Lift exports none.
 
@@ -310,9 +317,9 @@ the **Freestream** (positive is drag). The driver divides by q Sref; the moment 
 .venv/Scripts/python -m pytest
 ```
 
-`test_aero_fit.py` (seconds, no nTop) recovers a known recipe from synthetic methods. The E2E tests (about 85 s) run
-`tests/e2e.ntop` with ntopcl: a sphere, a plate and a 15° cone at Mach 3 and 8, checking the Newtonian, on-mesh and
-tangent blocks, the database, the pressure export, both readers, Aero Fit on the plate and Base Drag against
+`test_aero_fit.py` (seconds, no nTop) recovers a known recipe from synthetic methods. The E2E tests (about 2 minutes) run
+`tests/e2e.ntop` with ntopcl: a sphere, a plate, a 15° cone and a diamond wing at Mach 3 and 8, checking the
+Newtonian, on-mesh, tangent and shock-expansion blocks, the database, the pressure export, both readers, Aero Fit on the plate and Base Drag against
 closed-form answers. They need a signed-in nTop and only this repo. ntopcl runs at low priority on half the cores and is stopped
 above 8 GB (`NTOPCL_MAX_THREADS`, `NTOPCL_MEMORY_CAP_GB`). ntopcl may not exit after Run Command blocks; the runners
 stop it once the output is written.

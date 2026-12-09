@@ -1,7 +1,10 @@
 """Closed-form answers for the E2E tests (scipy's root finders, independent of the drivers' own)."""
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
+from scipy.integrate import solve_ivp
 from scipy.optimize import brentq, minimize_scalar
 
 GAMMA = 1.4
@@ -19,17 +22,32 @@ def deflection(mach, beta, g=GAMMA):
     return np.arctan(2.0 / np.tan(beta) * (mach**2 * np.sin(beta) ** 2 - 1.0) / (mach**2 * (g + np.cos(2.0 * beta)) + 2.0))
 
 
-def oblique_shock_cp(mach, theta, g=GAMMA):
-    """Cp behind the weak oblique shock turning the flow through theta."""
-    if theta <= 0.0:
-        return 0.0
+@lru_cache(maxsize=None)
+def oblique(mach, theta, g=GAMMA):
+    """Weak oblique shock turning the flow through theta: (M2, p2 / p1, p02 / p01)."""
     mu = np.arcsin(1.0 / mach)
     widest = minimize_scalar(lambda b: -deflection(mach, b, g), bounds=(mu, 0.5 * np.pi), method="bounded",
                              options={"xatol": 1e-12}).x
     assert deflection(mach, widest, g) > theta, "detached shock"
     beta = brentq(lambda b: deflection(mach, b, g) - theta, mu, widest, xtol=1e-14)
-    p21 = 1.0 + 2.0 * g / (g + 1.0) * (mach**2 * np.sin(beta) ** 2 - 1.0)
-    return 2.0 / (g * mach**2) * (p21 - 1.0)
+    mn1 = mach * np.sin(beta)
+    return normal_shock_mach(mn1, g) / np.sin(beta - theta), 1.0 + 2.0 * g / (g + 1.0) * (mn1**2 - 1.0),         normal_shock_total(mn1, g)
+
+
+def normal_shock_mach(mn1, g=GAMMA):
+    return np.sqrt((1.0 + 0.5 * (g - 1.0) * mn1**2) / (g * mn1**2 - 0.5 * (g - 1.0)))
+
+
+def normal_shock_total(mn1, g=GAMMA):
+    """p02 / p01 across a normal shock at Mach ``mn1``."""
+    return p0_p(normal_shock_mach(mn1, g), g) * (1.0 + 2.0 * g / (g + 1.0) * (mn1**2 - 1.0)) / p0_p(mn1, g)
+
+
+def oblique_shock_cp(mach, theta, g=GAMMA):
+    """Cp behind the weak oblique shock turning the flow through theta."""
+    if theta <= 0.0:
+        return 0.0
+    return 2.0 / (g * mach**2) * (oblique(mach, theta, g)[1] - 1.0)
 
 
 def prandtl_meyer_cp(mach, turn, g=GAMMA):
@@ -147,3 +165,96 @@ def skin_friction(cp, normals, centroids, areas, v, front, mach, p_inf, t_inf, a
     tang = v[None, :] - (normals @ v)[:, None] * normals
     w = (cf * areas)[:, None] * tang / np.maximum(np.linalg.norm(tang, axis=1), 1e-9)[:, None]
     return np.concatenate([w.sum(0), np.cross(arm, w).sum(0)])
+
+
+# --- shock-expansion references
+
+def p0_p(m, g=GAMMA):
+    return (1.0 + 0.5 * (g - 1.0) * m * m) ** (g / (g - 1.0))
+
+
+def cp(p_ratio, mach, g=GAMMA):
+    return (p_ratio - 1.0) / (0.5 * g * mach * mach)
+
+
+def pm(m, g=GAMMA):
+    k = np.sqrt((g + 1.0) / (g - 1.0))
+    b = np.sqrt(m * m - 1.0)
+    return k * np.arctan(b / k) - np.arctan(b)
+
+
+def expand(m, p, turn, g=GAMMA):
+    """Isentropic turn (positive: expansion) from Mach ``m`` at pressure ``p``: (M2, p2)."""
+    m2 = brentq(lambda x: pm(x, g) - pm(m, g) - turn, 1.0, 1e4, xtol=1e-14)
+    return m2, p * p0_p(m, g) / p0_p(m2, g)
+
+
+def shock_expansion_2d(mach, delta_le, delta, g=GAMMA):
+    """p / p_inf at inclination ``delta`` downstream of a sharp leading edge at ``delta_le`` (expansion only)."""
+    if delta_le > 0.0:
+        m, p, _ = oblique(mach, delta_le, g)
+    else:
+        m, p = expand(mach, 1.0, -delta_le, g)
+    return expand(m, p, delta_le - delta, g)[1]
+
+
+def _taylor_maccoll(theta, y, g):
+    vr, vt = y
+    a2 = 0.5 * (g - 1.0) * (1.0 - vr * vr - vt * vt)
+    return [vt, (vt * vt * vr - a2 * (2.0 * vr + vt / np.tan(theta))) / (a2 - vt * vt)]
+
+
+def _cone_from_shock(beta, mach, g):
+    theta = deflection(mach, beta, g)
+    mn1 = mach * np.sin(beta)
+    m2 = normal_shock_mach(mn1, g) / np.sin(beta - theta)
+    v = (2.0 / ((g - 1.0) * m2 * m2) + 1.0) ** -0.5
+    wall = lambda th, y, g: y[1]  # noqa: E731
+    wall.terminal = True
+    sol = solve_ivp(_taylor_maccoll, (beta, 1e-4), [v * np.cos(beta - theta), -v * np.sin(beta - theta)], args=(g,),
+                    events=wall, rtol=1e-12, atol=1e-14)
+    return sol.t_events[0][0], sol.y_events[0][0][0], mn1
+
+
+@lru_cache(maxsize=None)
+def cone(mach, half_angle, g=GAMMA):
+    """Taylor-Maccoll cone (scipy's ODE solver): (M_c, p_c / p_inf)."""
+    mu = np.arcsin(1.0 / mach)
+    beta = brentq(lambda b: _cone_from_shock(b, mach, g)[0] - half_angle, mu + 1e-6, mu + 0.5 * (0.5 * np.pi - mu),
+                  xtol=1e-14)
+    _, vr, mn1 = _cone_from_shock(beta, mach, g)
+    mc = np.sqrt(2.0 / (g - 1.0) * vr * vr / (1.0 - vr * vr))
+    return mc, p0_p(mach, g) * normal_shock_total(mn1, g) / p0_p(mc, g)
+
+
+def surface_streamline(point, direction, gradient, length, stop=None):
+    """Exact surface streamline upstream from ``point`` on {f = 0} (``gradient`` of f), to ``length``, a stagnation
+    point or a zero of ``stop(x)`` (such as short of a cone's apex): dense polyline (k, 3)."""
+    v = np.asarray(direction, float)
+
+    def surface_velocity(x):
+        n = gradient(x)
+        n = n / np.linalg.norm(n)
+        return v - (v @ n) * n
+
+    def rate(_, x):
+        t = surface_velocity(x)
+        return -t / max(np.linalg.norm(t), 1e-12)
+
+    stall = lambda _, x: np.linalg.norm(surface_velocity(x)) - 0.02  # noqa: E731
+    stall.terminal = True
+    events = [stall]
+    if stop is not None:
+        end = lambda _, x: stop(x)  # noqa: E731
+        end.terminal = True
+        events.append(end)
+    sol = solve_ivp(rate, (0.0, length), point, events=events, rtol=1e-10, atol=1e-12, dense_output=True)
+    return sol.sol(np.linspace(0.0, sol.t[-1], 4001)).T
+
+
+def polyline_distance(points, line):
+    """Distance from each point (k, 3) to the polyline ``line`` (m, 3)."""
+    a, d = line[:-1], np.diff(line, axis=0)
+    l2 = np.maximum(np.sum(d * d, axis=1), 1e-300)
+    t = np.clip(np.einsum("kmi,mi->km", points[:, None] - a, d) / l2, 0.0, 1.0)
+    return np.sqrt(np.min(np.sum((a + t[..., None] * d - points[:, None]) ** 2, axis=2), axis=1))

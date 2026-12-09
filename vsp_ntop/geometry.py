@@ -66,3 +66,24 @@ def polygon_distance(q, loop):
     l2 = (d * d).sum(axis=1)
     t = np.clip(((q - p0) * d).sum(axis=1) / np.where(l2 == 0.0, 1.0, l2), 0.0, 1.0)
     return float(np.sqrt(((q - p0 - t[:, None] * d) ** 2).sum(axis=1).min()))
+
+
+def segment_distance(p, a, b):
+    """Distance from points ``p`` to segments ``a``-``b`` (broadcast over leading axes)."""
+    d = b - a
+    dd = np.einsum("...i,...i", d, d)
+    t = np.clip(np.einsum("...i,...i", p - a, d) / np.where(dd > 0.0, dd, 1.0), 0.0, 1.0)
+    return np.linalg.norm(p - a - t[..., None] * d, axis=-1)
+
+
+def triangle_distance(p, a, b, c):
+    """Distance from points ``p`` to triangles ``a, b, c`` (broadcast over leading axes)."""
+    n = np.cross(b - a, c - a)
+    nn = np.einsum("...i,...i", n, n)
+    h = np.einsum("...i,...i", p - a, n) / np.where(nn > 0.0, nn, 1.0)
+    q = p - h[..., None] * n
+    inside = nn > 0.0
+    for u, v in ((a, b), (b, c), (c, a)):
+        inside &= np.einsum("...i,...i", np.cross(v - u, q - u), n) >= 0.0
+    edge = np.minimum(np.minimum(segment_distance(p, a, b), segment_distance(p, b, c)), segment_distance(p, c, a))
+    return np.where(inside, np.abs(h) * np.sqrt(nn), edge)

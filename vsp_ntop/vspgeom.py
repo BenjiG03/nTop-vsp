@@ -82,3 +82,13 @@ def thin_parts(vkey_path):
             if v[5] == "0":
                 out.add(int(v[0]))
     return out
+
+
+def surfaces(vkey_path):
+    """Part number -> (geom id, surface index) from the ``.vkey`` file."""
+    out = {}
+    for line in open(vkey_path, encoding="utf-8", errors="replace"):
+        v = [x.strip() for x in line.split(",")]
+        if len(v) >= 7 and v[0].isdigit() and v[2].isdigit():
+            out[int(v[0])] = (v[4], int(v[2]))
+    return out

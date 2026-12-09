@@ -12,8 +12,12 @@ CONE_LENGTH = 0.1  # m
 MODEL_CONE_TIP_MM = (0.0, 0.0, 300.0)  # the OpenVSP model's cone, clear of the plate
 MODEL = "model.vsp3"  # the plate (a Wing) and that cone (a Fuselage), written by conftest.py
 SPHERE_MODEL = "sphere.vsp3"  # the sphere (an Ellipsoid)
+DIAMOND_MODEL = "diamond.vsp3"  # a diamond-section Wing: chord (x, LE at 0), span (y from 0), t/c
+DIAMOND = (0.1, 0.1, 0.08)
+DIAMOND_EXACT = ((3.0, 0.0), (8.0, 0.0), (8.0, 10.0))  # (Mach, alpha) below the start states' Newtonian blend
 # the OpenVSP model of each body: (file, Components index (all, wings, bodies), Body given (else face normals))
-ON_MODEL = {"sphere": (SPHERE_MODEL, 0, True), "plate": (MODEL, 1, False), "cone": (MODEL, 2, True)}
+ON_MODEL = {"sphere": (SPHERE_MODEL, 0, True), "plate": (MODEL, 1, False), "cone": (MODEL, 2, True),
+            "diamond": (DIAMOND_MODEL, 0, False)}
 USER_CP_MAX = 1.5
 DEG = np.radians(1.0)
 
@@ -29,6 +33,8 @@ CASES = (
     ("visc_plate_laminar", "visc", "plate", 0, {"Inviscid Pressure": 1, "Boundary Layer": 1}),
     ("visc_plate_turbulent", "visc", "plate", 0, {"Inviscid Pressure": 1, "Boundary Layer": 0}),
     ("visc_cone_wall", "visc", "cone", 0, {"Boundary Layer": 2, "Wall": 1}),
+    ("se_diamond", "se", "diamond", 0, {"Export Pressures": 1}),
+    ("se_cone", "se", "cone", 0, {}),
 )
 WALL_T = 300.0  # K, the default Wall Temperature
 TRANSITION_RE = 5e5  # the default Transition Reynolds Number
@@ -56,8 +62,8 @@ INLET_POINT_MM = (50.0, 0.0, 10.0)
 
 def model_script(folder):
     """vspscript writing MODEL (the plate as a Wing of rectangular sections along +y, uniform chordwise points so
-    the corners are kept; the cone as a Fuselage, a point and a circle skinned straight, at MODEL_CONE_TIP_MM) and
-    SPHERE_MODEL into ``folder``."""
+    the corners are kept; the cone as a Fuselage, a point and a circle skinned straight, at MODEL_CONE_TIP_MM),
+    SPHERE_MODEL and DIAMOND_MODEL into ``folder``."""
     chord, span, thick = PLATE
     tip = [v / 1000.0 for v in MODEL_CONE_TIP_MM]
     lines = ['    string w = AddGeom( "WING", "" );', '    SetGeomName( w, "Plate" );',
@@ -90,5 +96,21 @@ def model_script(folder):
              f'    SetParmVal( s, "X_Rel_Location", "XForm", {-SPHERE_R} );',
              *(f'    SetParmVal( s, "{c}_Radius", "Design", {SPHERE_R} );' for c in "ABC"),
              '    SetParmVal( s, "Tess_U", "Shape", 97 ); SetParmVal( s, "Tess_W", "Shape", 97 );',
-             "    Update();", f'    WriteVSPFile( "{folder}/{SPHERE_MODEL}", SET_ALL );', '    Print( "NTVSP_OK" );']
+             "    Update();", f'    WriteVSPFile( "{folder}/{SPHERE_MODEL}", SET_ALL );', "    ClearVSPModel();",
+             *diamond_lines(), f'    WriteVSPFile( "{folder}/{DIAMOND_MODEL}", SET_ALL );', '    Print( "NTVSP_OK" );']
     return "void main()\n{\n" + "\n".join(lines) + "\n}\n"
+
+
+def diamond_lines():
+    """The diamond Wing: wedge sections (thickest at half chord), uniform chordwise points, LE at x = 0."""
+    chord, span, tc = DIAMOND
+    return ['    string d = AddGeom( "WING", "" );', '    SetGeomName( d, "Diamond" );',
+            '    SetParmVal( d, "Sym_Planar_Flag", "Sym", 0 );',
+            "    SetDriverGroup( d, 1, SPAN_WSECT_DRIVER, ROOTC_WSECT_DRIVER, TIPC_WSECT_DRIVER );",
+            f'    SetParmVal( d, "Root_Chord", "XSec_1", {chord} );', f'    SetParmVal( d, "Tip_Chord", "XSec_1", {chord} );',
+            f'    SetParmVal( d, "Span", "XSec_1", {span} );', '    SetParmVal( d, "Sweep", "XSec_1", 0.0 );',
+            '    SetParmVal( d, "SectTess_U", "XSec_1", 8 );', '    SetParmVal( d, "Tess_W", "Shape", 41 );',
+            '    SetParmVal( d, "LECluster", "WingGeom", 1.0 ); SetParmVal( d, "TECluster", "WingGeom", 1.0 );',
+            "    Update();", "    string ds = GetXSecSurf( d, 0 );",
+            "    for ( int i = 0; i < 2; i++ ) { ChangeXSecShape( ds, i, XS_WEDGE ); string x = GetXSec( ds, i );",
+            f'      SetParmVal( GetXSecParm( x, "ThickChord" ), {tc} ); }}', "    Update();"]

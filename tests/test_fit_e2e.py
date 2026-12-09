@@ -74,6 +74,22 @@ def test_apply_reproduces_the_fit(results):
             assert db[(r["Mach"], r["AoA"])][c] == pytest.approx(r[c], rel=1e-9, abs=1e-12)
 
 
+def test_kriging_fit_and_apply(results):
+    """Model Kriging through the blocks: the recipe holds a kriging model per coefficient, beats the methods' sum held
+    out, and Apply Aero Fit reproduces its fitted values."""
+    recipe = json.load(open(os.path.join(WORK, "fit_kriging.ntvsp.recipe.json")))
+    assert recipe["settings"]["model"] == "kriging" and recipe["settings"]["inputs"] == "methods"
+    for c in ("CL", "CD"):
+        entry = recipe["coefficients"][c]
+        assert entry["model"] == "kriging"
+        assert entry["errors"]["cross_validated"]["rmse"] < 0.5 * entry["errors"]["sum_of_methods"]["rmse"]
+    points = {(r["Mach"], r["AoA"], r["Coefficient"]): r["Fit"] for r in _rows("fit_kriging.ntvsp.fit_points.csv")
+              if r["Case"] == "plate"}
+    for r in _rows("fit_kriging_applied.ntvsp.coefficients.csv"):
+        for c in ("CL", "CD"):
+            assert r[c] == pytest.approx(points[(r["Mach"], r["AoA"], c)], rel=1e-9, abs=1e-12)
+
+
 def test_base_drag(results):
     rows = _rows("db_base.ntvsp.database.csv")
     assert sorted({r["Mach"] for r in rows}) == list(MACHS)

@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from vsp_ntop import aerofit as af
+from vsp_ntop import surrogates as sg
 from vsp_ntop import reference as rf
 from vsp_ntop import run_apply_fit, run_base_drag, run_database, run_fit, run_flight, run_reference
 from vsp_ntop.common import DriverError
@@ -132,8 +133,12 @@ def run_fit_case(work, cases, name, regression="least_squares", basis="1;alpha;M
     return af.load_recipe(os.path.join(work, name + ".ntvsp.recipe.json"))
 
 
+def fitted_terms(recipe):
+    return {c: m for c, (kind, m) in recipe["models"].items()}
+
+
 def weights(recipe, c):
-    return {(t.method, t.basis): t.weight for t in recipe["terms"][c]}
+    return {(t.method, t.basis): t.weight for t in fitted_terms(recipe)[c]}
 
 
 # --- reference tables
@@ -196,7 +201,7 @@ def test_fit_recovers_the_recipe(setup):
             assert got.pop((m, b)) == pytest.approx(w, rel=1e-7, abs=1e-9)
         assert all(abs(v) < 1e-7 for v in got.values()), got
         assert r["coefficients"][c]["errors"]["cross_validated"]["rmse"] < 1e-9
-    assert set(r["terms"]) == set(TRUTH)  # the tables give CL, CD and Cm only
+    assert set(fitted_terms(r)) == set(TRUTH)  # the tables give CL, CD and Cm only
 
 
 def test_stepwise_picks_the_true_terms(setup):
@@ -219,8 +224,8 @@ def test_regularized_fits_come_close(setup, regression):
 def test_nonnegative_and_max_terms(setup):
     work, cases = setup
     r = run_fit_case(work, cases, "pos", regression="lasso", positive=1, max_terms=2)
-    assert all(t.weight >= 0 for terms in r["terms"].values() for t in terms)
-    assert all(len(terms) <= 2 for terms in r["terms"].values())
+    assert all(t.weight >= 0 for ts in fitted_terms(r).values() for t in ts)
+    assert all(len(ts) <= 2 for ts in fitted_terms(r).values())
 
 
 PRIOR = {"prior": "methods", "prior_methods": "wedge; cone"}
@@ -252,7 +257,7 @@ def test_stepwise_starts_from_the_prior():
 def test_nonnegative_with_a_prior(setup, regression):
     work, cases = setup
     r = run_fit_case(work, cases, "pp_" + regression, regression=regression, positive=1, **PRIOR)
-    assert all(t.weight >= -1e-12 for terms in r["terms"].values() for t in terms)
+    assert all(t.weight >= -1e-12 for ts in fitted_terms(r).values() for t in ts)
 
 
 def test_prior_adds_the_constant_term(setup):
@@ -314,6 +319,88 @@ def test_recipe_is_plain_json(setup):
     doc = json.load(open(os.path.join(work, "ls5.ntvsp.recipe.json")))
     assert doc["format"] == af.FORMAT and doc["methods"] == ["wedge", "cone"]
     assert {t["basis"] for t in doc["coefficients"]["CL"]["terms"]} <= set(af.BASIS)
+
+
+# --- kriging and PySR
+
+def apply_to_d(work, cases, recipe, case, contributions=True, config="D"):
+    """Apply ``recipe`` to configuration D (or ``config``): its rows (with or without its methods)."""
+    lines = case_lines(config, cases[config])
+    if not contributions:
+        lines = [(k, v) for k, v in lines if not k.startswith("contribution.")]
+    run_apply_fit.main(settings(os.path.join(work, case + ".txt"), [
+        ("work_dir", work), ("case", case), ("recipe", os.path.join(work, recipe + ".ntvsp.recipe.json"))] + lines))
+    return run_database.read_table(os.path.join(work, case + ".ntvsp.coefficients.csv"))
+
+
+def error_on_d(rows, j, c):
+    want = np.array([truth(CONFIGS["D"], r["Mach"], r["AoA"])[j] for r in rows])
+    return float(np.sqrt(np.mean((np.array([r[c] for r in rows]) - want) ** 2)))
+
+
+def test_kriging_interpolates():
+    """Ordinary kriging of a smooth function of Mach and alpha: near exact at held-out points, the trend a constant."""
+    rng = np.random.default_rng(0)
+    cond = {"Mach": rng.uniform(1.5, 4.0, 40), "AoA": rng.uniform(0.0, 10.0, 40), "Beta": np.zeros(40)}
+    f = lambda c: np.sin(np.radians(c["AoA"])) * 2.0 / np.sqrt(c["Mach"] ** 2 - 1.0)  # noqa: E731
+    state = sg.kriging_fit(cond, {}, f(cond))
+    test = {"Mach": np.array([2.2, 3.1]), "AoA": np.array([3.3, 7.7]), "Beta": np.zeros(2)}
+    assert sg.kriging_predict(state, test, {}) == pytest.approx(f(test), rel=2e-3)
+    assert state["inputs"] == ["Mach", "AoA"] and state["trend"] == ["1"]
+
+
+def test_kriging_with_methods(setup):
+    """Universal kriging: the methods as trend terms, the correlated residual on top; transfers to configuration D."""
+    work, cases = setup
+    r = run_fit_case(work, cases, "kr", model="kriging", validation="configuration")
+    for c, j in (("CL", 0), ("CD", 1), ("Cm", 4)):
+        e = r["coefficients"][c]["errors"]
+        assert r["coefficients"][c]["model"] == "kriging"
+        assert e["cross_validated"]["rmse"] < 0.05 * e["sum_of_methods"]["rmse"], (c, e)
+    rows = apply_to_d(work, cases, "kr", "kr_applied")
+    for c, j in (("CL", 0), ("CD", 1), ("Cm", 4)):
+        want = np.array([truth(CONFIGS["D"], q["Mach"], q["AoA"])[j] for q in rows])
+        assert error_on_d(rows, j, c) < 0.02 * np.std(want)
+
+
+def test_kriging_prior_leaves_the_trend(setup):
+    work, cases = setup
+    r = run_fit_case(work, cases, "krp", model="kriging", **PRIOR)
+    state = r["coefficients"]["CL"]["state"]
+    assert state["trend"] == ["1"] and state["prior"] == ["wedge", "cone"]
+
+
+def test_reference_only_needs_no_methods(setup):
+    """Fit Inputs Reference Only: linear offsets x basis or kriging on Mach and alpha; applying needs only the flight."""
+    work, cases = setup
+    for model in ("linear", "kriging"):
+        name = "ro_" + model
+        r = run_fit_case(work, cases, name, model=model, inputs="reference")
+        assert af.needed_methods(r) == []
+        if model == "linear":
+            assert all(t.method is None for ts in fitted_terms(r).values() for t in ts)
+        rows = apply_to_d(work, cases, name, name + "_applied", contributions=False)
+        assert len(rows) == len(MACHS) * len(ALPHAS) and np.isfinite([q["CL"] for q in rows]).all()
+    with pytest.raises(DriverError, match=r"Reference \+ Methods"):
+        run_fit_case(work, cases, "ro_bad", model="kriging", inputs="reference", **PRIOR)
+
+
+def test_pysr_beats_the_sum(setup):
+    """PySR over the methods (a short search): CD better than the methods' sum, held out and on configuration D; the
+    recipe's equation reproduces the fit."""
+    work, cases = setup
+    r = run_fit_case(work, cases, "sr", model="pysr", coefficients="CD", validation="configuration",
+                     pysr_iterations=15)
+    e = r["coefficients"]["CD"]["errors"]
+    assert e["cross_validated"]["rmse"] < 0.5 * e["sum_of_methods"]["rmse"], e
+    assert set(af.needed_methods(r)) <= {"wedge", "cone"}
+    rows = apply_to_d(work, cases, "sr", "sr_applied")
+    sums = [{"Mach": q["Mach"], "AoA": q["AoA"], "CD": sum(methods(CONFIGS["D"], q["Mach"], q["AoA"])[m][1] for m in ("wedge", "cone"))} for q in rows]
+    assert error_on_d(rows, 1, "CD") < 0.5 * error_on_d(sums, 1, "CD")
+    fitted = {(q["Mach"], q["AoA"]): q["Fit"] for q in run_database.read_table(
+        os.path.join(work, "sr.ntvsp.fit_points.csv")) if q["Case"] == "A"}
+    for q in apply_to_d(work, cases, "sr", "sr_applied_a", config="A"):
+        assert q["CD"] == pytest.approx(fitted[(q["Mach"], q["AoA"])], rel=1e-9)
 
 
 # --- base drag

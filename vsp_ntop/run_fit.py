@@ -1,5 +1,6 @@
-"""Aero Fit: weights of each method's coefficients (times basis functions of Mach and alpha) that best match reference
-tables over several configurations, written as a recipe.
+"""Aero Fit: a model of reference tables over several configurations, from the methods' coefficients or from Mach,
+alpha and beta alone, written as a recipe. Linear regression (weights of each method times basis functions of Mach and
+alpha), kriging or PySR.
 
     python -m vsp_ntop.run_fit SETTINGS_FILE
 """
@@ -72,20 +73,20 @@ def method_values(case, log):
         flight, conds, values = read_database(case["database"])
         log(f"{case['name']}: database {case['database']} ({len(conds)} conditions, methods {', '.join(values)})")
         return flight, conds, values
-    if not case.get("flight", "").strip() or not case["contributions"]:
-        raise DriverError(f"case {case['name']}: give a Database, or a Flight Condition and Contributions")
+    if not case.get("flight", "").strip():
+        raise DriverError(f"case {case['name']}: give a Database, or a Flight Condition (and Contributions)")
     flight = Flight(case["flight"])
-    parts, names = contributions(case["contributions"], log)
+    parts, names = contributions(case["contributions"], log) if case["contributions"] else ([], [])
     rows, values = evaluate(flight, parts, names, log)
     conds = rows[["Mach", "Altitude", "AoA", "Beta"]].to_dict("records")
-    log(f"{case['name']}: {flight.describe()}; methods {', '.join(names)}")
+    log(f"{case['name']}: {flight.describe()}; methods {', '.join(names) or 'none'}")
     return flight, conds, values
 
 
 def gather(cases, log):
     """Every case's conditions, method values and reference values on one long table."""
     data = {k: [] for k in ("Mach", "Altitude", "AoA", "Beta", "group", "reference")}
-    per_case, methods, training = [], [], []
+    per_case, sizes, methods, training = [], [], [], []
     for i, c in enumerate(cases):
         if not c.get("reference", "").strip():
             raise DriverError(f"case {c['name']}: no Reference connected")
@@ -101,6 +102,7 @@ def gather(cases, log):
         data["group"] += [i] * len(conds)
         data["reference"].append(target)
         per_case.append(values)
+        sizes.append(len(conds))
         methods += [m for m in values if m not in methods]
         training.append({"name": c["name"], "reference": ref.base, "methods": list(values),
                          "Sref": flight.ref[0], "Bref": flight.ref[1], "Cref": flight.ref[2],
@@ -110,7 +112,7 @@ def gather(cases, log):
         missing = [c["name"] for c, v in zip(cases, per_case) if m not in v]
         if missing:
             log(f"note: {m} is not in {', '.join(missing)}; taken as zero there")
-        values[m] = np.vstack([v.get(m, np.zeros((len(v[next(iter(v))]), 6))) for v in per_case])
+        values[m] = np.vstack([v.get(m, np.zeros((k, 6))) for v, k in zip(per_case, sizes)])
     out = {k: np.asarray(v, float) for k, v in data.items() if k != "reference"}
     out["group"] = out["group"].astype(int)
     out["reference"] = np.vstack(data["reference"])
@@ -125,15 +127,24 @@ def fit_coefficient(c, data, values, methods, settings, splits_mode, log):
     rows = np.flatnonzero(ok)
     d = {k: data[k][rows] for k in ("Mach", "Altitude", "AoA", "Beta")}
     sub = {m: v[rows] for m, v in values.items()}
-    X, terms, w0 = af.design(sub, j, d["Mach"], d["AoA"], methods, settings["basis"], settings["offsets"],
-                             settings["prior"])
-    if not terms:
-        log(f"{c}: no method gives {c}; not fitted")
-        return None
     y, group = data["reference"][rows, j], data["group"][rows]
     splits = af.folds(group, splits_mode)
-    f = af.fit(X, y, terms, splits, settings["regression"], settings["strength"], settings["max_terms"],
-               settings["positive"], w0 if settings["prior"] else None)
+    used = [m for m in methods if np.any(sub[m][:, j])] if settings["inputs"] == "methods" else []
+    if settings["model"] == "linear":
+        X, terms, w0 = af.design(sub, j, d["Mach"], d["AoA"], used, settings["basis"],
+                                 settings["offsets"] or settings["inputs"] == "reference", settings["prior"])
+        if not terms:
+            log(f"{c}: no method gives {c}; not fitted")
+            return None
+        f = af.fit(X, y, terms, splits, settings["regression"], settings["strength"], settings["max_terms"],
+                   settings["positive"], w0 if settings["prior"] else None)
+    else:
+        missing = [m for m in settings["prior"] if m not in used]
+        if missing:
+            log(f"{c}: prior method {', '.join(missing)} gives no {c}; left out")
+        f = af.fit_surrogate(settings["model"], {"Mach": d["Mach"], "AoA": d["AoA"], "Beta": d["Beta"]},
+                             {m: sub[m][:, j] for m in used}, [m for m in settings["prior"] if m in used], y, splits,
+                             settings["pysr_complexity"], settings["pysr_iterations"])
     total = sum((sub[m][:, j] for m in methods), np.zeros(len(rows)))
     errors = {"fit": af.metrics(y, f.fitted), "cross_validated": af.metrics(y, f.cross_validated),
               "sum_of_methods": af.metrics(y, total)}
@@ -157,6 +168,8 @@ def _log_fit(c, f, errors, n, folds, log):
         log(f"{c}: note: {f.note}")
     for t in f.terms:
         log(f"{c} term {t.label()}: weight {t.weight:.6g}")
+    if f.kind != "linear":
+        log(f"{c} {f.kind}: {af.describe(f)}")
     e = errors
     log(f"{c}: {n} points, {folds} folds; RMS fit {e['fit']['rmse']:.4g} (R2 {e['fit']['r2']:.5f}), cross-validated "
         f"{e['cross_validated']['rmse']:.4g}, sum of methods {e['sum_of_methods']['rmse']:.4g}")
@@ -180,14 +193,27 @@ def main(settings_path):
                 "strength": s.real("strength", 0.0), "max_terms": s.integer("max_terms", 0),
                 "positive": s.flag("positive", 0), "validation": s.text("validation", "configuration"),
                 "prior": [m.strip() for m in s.text("prior_methods", "").split(";") if m.strip()]
-                if s.text("prior", "zero") == "methods" else []}
+                if s.text("prior", "zero") == "methods" else [],
+                "model": s.text("model", "linear"), "inputs": s.text("inputs", "methods"),
+                "pysr_complexity": s.integer("pysr_complexity", 20), "pysr_iterations": s.integer("pysr_iterations", 40)}
+    if settings["model"] not in af.MODELS:
+        raise DriverError(f"model = {settings['model']}: expected one of {', '.join(af.MODELS)}")
+    if settings["inputs"] not in af.INPUTS:
+        raise DriverError(f"inputs = {settings['inputs']}: expected one of {', '.join(af.INPUTS)}")
+    if settings["prior"] and settings["inputs"] == "reference":
+        raise DriverError("Shrink Toward Prior Methods needs Fit Inputs Reference + Methods")
     if settings["validation"] not in VALIDATIONS:
         raise DriverError(f"validation = {settings['validation']}: expected one of {', '.join(VALIDATIONS)}")
     if s.text("prior", "zero") == "methods" and not settings["prior"]:
         raise DriverError("Shrink Toward is Prior Methods: name at least one in Prior Methods")
-    log(f"fit: {len(cases)} configurations; basis {', '.join(bases)}" + (" with offsets" if settings["offsets"] else "")
-        + f"; {settings['regression']}" + ("; nonnegative weights" if settings["positive"] else "")
-        + (f"; prior: weight 1 on {', '.join(settings['prior'])}" if settings["prior"] else ""))
+    model = (f"linear, basis {', '.join(bases)}" + (" with offsets" if settings["offsets"] else "")
+             + f"; {settings['regression']}" + ("; nonnegative weights" if settings["positive"] else "")
+             if settings["model"] == "linear" else settings["model"]
+             + (f" (complexity {settings['pysr_complexity']}, {settings['pysr_iterations']} iterations)"
+                if settings["model"] == "pysr" else ""))
+    log(f"fit: {len(cases)} configurations; {model}; "
+        + ("reference only" if settings["inputs"] == "reference" else "reference and methods")
+        + (f"; prior: {', '.join(settings['prior'])}" if settings["prior"] else ""))
     data, values, methods, training = gather(cases, log)
     unknown = [m for m in settings["prior"] if m not in methods]
     if unknown:

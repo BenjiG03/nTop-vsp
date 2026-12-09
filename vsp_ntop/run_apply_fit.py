@@ -28,7 +28,7 @@ def main(settings_path):
     if len(found) != 1:
         raise DriverError("expected one set of methods")
     flight, conds, values = method_values(found[0], log)
-    needed = sorted({t.method for terms in recipe["terms"].values() for t in terms if t.method is not None})
+    needed = af.needed_methods(recipe)
     missing = [m for m in needed if m not in values]
     if missing:
         raise DriverError(f"the recipe needs methods {', '.join(missing)}, which are not among the contributions "
@@ -47,8 +47,11 @@ def main(settings_path):
         log(f"warning: {int(outside.sum())} of {len(conds)} conditions are outside the training range (Mach "
             f"{span['Mach'][0]:g} to {span['Mach'][1]:g}, alpha {span['AoA'][0]:g} to {span['AoA'][1]:g}, beta "
             f"{span['Beta'][0]:g} to {span['Beta'][1]:g}): extrapolated")
-    out = af.apply(recipe, values, mach, alpha)
-    fitted = [c for c in COEFFICIENTS if c in recipe["terms"]]
+    out = af.apply(recipe, values, mach, alpha, beta)
+    if not np.isfinite(out).all():
+        log(f"warning: {int((~np.isfinite(out)).any(axis=1).sum())} conditions give non-finite coefficients (a PySR "
+            "equation dividing by zero?)")
+    fitted = [c for c in COEFFICIENTS if c in recipe["models"]]
     log(f"recipe {path}: fits {', '.join(fitted)}; " + (f"{', '.join(c for c in COEFFICIENTS if c not in fitted)} are "
                                                        "the sum of the methods" if len(fitted) < 6 else "all six"))
     ref = [flight.ref[0], flight.ref[1], flight.ref[2], *flight.ref[3]]

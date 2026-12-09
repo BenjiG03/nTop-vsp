@@ -1,18 +1,22 @@
-"""Linear recipes over aero methods: each coefficient C = sum over terms of weight x basis(Mach, alpha) x C_method
-(an offset term has no method: weight x basis)."""
+"""Aero Fit recipes. Linear: each coefficient C = sum over terms of weight x basis(Mach, alpha) x C_method (an offset
+term has no method: weight x basis). Kriging and PySR: see surrogates.py."""
 from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
 
 import numpy as np
+from numba import njit
 from scipy.optimize import lsq_linear, nnls
 
+from . import surrogates as sg
 from .common import DriverError
 
 COEFFICIENTS = ("CL", "CD", "CY", "Cl", "Cm", "Cn")
 BASIS = ("1", "alpha", "alpha^2", "Mach", "Mach^2", "sqrt(Mach^2-1)")  # alpha in degrees
 REGRESSIONS = ("least_squares", "ridge", "lasso", "stepwise")
+MODELS = ("linear", "pysr", "kriging")
+INPUTS = ("methods", "reference")  # fit the reference with the methods, or the reference alone
 STRENGTHS = np.logspace(-6, 1, 36)  # relative regularization strengths searched by cross-validation
 PARSIMONY = 0.01  # stepwise keeps the fewest terms within 1% of the best cross-validated error
 FORMAT = "ntvsp-aero-fit"
@@ -113,18 +117,26 @@ def _lasso(X, y, strength, lower):
         from sklearn.linear_model import Lasso
         return Lasso(alpha=strength, fit_intercept=False, positive=lower is not None, max_iter=100000,
                      tol=1e-10).fit(X, y).coef_
-    # bounds away from 0: coordinate descent on sklearn's objective |y - Xw|^2 / 2n + strength |w|_1
-    n, k = X.shape
+    return _bounded_lasso(np.ascontiguousarray(X.T, float), np.asarray(y, float), float(strength),
+                          np.asarray(lower, float))
+
+
+@njit(cache=True)
+def _bounded_lasso(XT, y, strength, lower):
+    """Coordinate descent on sklearn's objective |y - Xw|^2 / 2n + strength |w|_1 with w >= lower (X transposed)."""
+    k, n = XT.shape
     w = np.maximum(np.zeros(k), lower)
-    r = y - X @ w
-    z = np.sum(X**2, axis=0) / n
+    r = y - XT.T @ w
+    z = np.sum(XT**2, axis=1) / n
     for _ in range(100000):
         step = 0.0
-        for j in np.flatnonzero(z):
-            rho = X[:, j] @ r / n + z[j] * w[j]
+        for j in range(k):
+            if z[j] == 0.0:
+                continue
+            rho = XT[j] @ r / n + z[j] * w[j]
             new = max(np.sign(rho) * max(abs(rho) - strength, 0.0) / z[j], lower[j])
             if new != w[j]:
-                r -= X[:, j] * (new - w[j])
+                r -= XT[j] * (new - w[j])
                 step = max(step, abs(new - w[j]))
                 w[j] = new
         if step < 1e-10:
@@ -147,6 +159,49 @@ class Fit:
     cross_validated: np.ndarray  # out-of-fold predictions with the chosen terms and strength
     path: dict  # the selection: x (strengths or term counts), cv and train errors, chosen x
     note: str = ""
+    kind: str = "linear"
+    state: dict | None = None  # kriging or PySR: the model
+
+
+def surrogate_predict(kind, state, cond, methods):
+    """Kriging or PySR: the prior methods' sum plus the model. ``cond``: Mach, AoA, Beta; ``methods``: name -> values."""
+    base = sum((methods[m] for m in state["prior"]), np.zeros(len(cond["Mach"])))
+    model = sg.kriging_predict if kind == "kriging" else sg.pysr_predict
+    return base + model(state, cond, methods)
+
+
+def fit_surrogate(kind, cond, methods, prior, y, splits, complexity=20, iterations=40):
+    """Kriging or PySR on ``y`` minus the ``prior`` methods' sum. ``methods`` (name -> values of this coefficient) are
+    kriging trend terms (the prior ones excluded) or PySR inputs."""
+    base = sum((methods[m] for m in prior), np.zeros(len(y)))
+
+    def train(rows):
+        c = {k: v[rows] for k, v in cond.items()}
+        if kind == "kriging":
+            state = sg.kriging_fit(c, {m: v[rows] for m, v in methods.items() if m not in prior}, y[rows] - base[rows])
+        else:
+            state = sg.pysr_fit(c, {m: v[rows] for m, v in methods.items()}, y[rows] - base[rows], complexity,
+                                iterations)
+        return {**state, "prior": list(prior)}
+
+    def predict(state, rows):
+        return surrogate_predict(kind, state, {k: v[rows] for k, v in cond.items()},
+                                 {m: v[rows] for m, v in methods.items()})
+
+    every = np.arange(len(y))
+    state = train(every)
+    oof = np.zeros_like(y)
+    for tr, te in splits:
+        oof[te] = predict(train(tr), te)
+    return Fit([], predict(state, every), oof, {}, "", kind, state)
+
+
+def describe(fit):
+    if fit.kind == "kriging":
+        return sg.describe_kriging(fit.state)
+    if fit.kind == "pysr":
+        return sg.describe_pysr(fit.state)
+    return " + ".join(f"{t.weight:.4g} x {t.label()}" for t in fit.terms)
 
 
 def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms=0, positive=False, prior=None):
@@ -240,11 +295,14 @@ def save_recipe(path, recipe):
 
 
 def recipe(fits, methods, training, settings):
-    """The recipe document: per fitted coefficient its terms and errors; other coefficients are the plain sum of the
-    methods."""
-    return {"format": FORMAT, "version": 1, "alpha_unit": "deg", "basis": list(BASIS), "methods": list(methods),
-            "coefficients": {c: {"terms": [asdict(t) for t in f["fit"].terms], "errors": f["errors"]}
-                             for c, f in fits.items()},
+    """The recipe document: per fitted coefficient its model (linear terms, or a kriging or PySR state) and errors;
+    other coefficients are the plain sum of the methods."""
+    def entry(f):
+        fit = f["fit"]
+        model = {"terms": [asdict(t) for t in fit.terms]} if fit.kind == "linear" else {"state": fit.state}
+        return {"model": fit.kind, **model, "errors": f["errors"]}
+    return {"format": FORMAT, "version": 2, "alpha_unit": "deg", "basis": list(BASIS), "methods": list(methods),
+            "coefficients": {c: entry(f) for c, f in fits.items()},
             "other_coefficients": "sum of the methods", "training": training, "settings": settings}
 
 
@@ -256,17 +314,31 @@ def load_recipe(path):
         raise DriverError(f"recipe {path}: {e}")
     if r.get("format") != FORMAT:
         raise DriverError(f"{path} is not an Aero Fit recipe")
-    r["terms"] = {c: [Term(**t) for t in v["terms"]] for c, v in r["coefficients"].items()}
+    r["models"] = {c: ("linear", [Term(**t) for t in v["terms"]]) if v.get("model", "linear") == "linear"
+                   else (v["model"], v["state"]) for c, v in r["coefficients"].items()}
     return r
 
 
-def apply(r, values, mach, alpha):
+def needed_methods(r):
+    """Methods the recipe's fitted coefficients read."""
+    out = set()
+    for kind, m in r["models"].values():
+        out |= {t.method for t in m if t.method is not None} if kind == "linear" else             set(sg.needs(kind, m)) | set(m["prior"])
+    return sorted(out)
+
+
+def apply(r, values, mach, alpha, beta):
     """(n, 6) CL, CD, CY, Cl, Cm, Cn by the recipe; coefficients it does not fit are the sum of every method."""
     n = len(mach)
     out = np.zeros((n, 6))
+    cond = {"Mach": np.asarray(mach, float), "AoA": np.asarray(alpha, float), "Beta": np.asarray(beta, float)}
     for j, c in enumerate(COEFFICIENTS):
-        if c in r["terms"]:
-            out[:, j] = predict(r["terms"][c], values, mach, alpha, j)
-        else:
+        if c not in r["models"]:
             out[:, j] = sum((v[:, j] for v in values.values()), np.zeros(n))
+            continue
+        kind, m = r["models"][c]
+        if kind == "linear":
+            out[:, j] = predict(m, values, mach, alpha, j)
+        else:
+            out[:, j] = surrogate_predict(kind, m, cond, {k: v[:, j] for k, v in values.items()})
     return out

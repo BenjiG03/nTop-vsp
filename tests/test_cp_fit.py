@@ -149,3 +149,48 @@ def test_apply_reproduces_the_loads(work):
     pts, p = pressure.read(str(work / "applied"), 2, len(c))
     assert np.allclose((p - P) / Q, reference(c, _, 3.0, 8.0), atol=1e-6)
     assert os.path.isfile(pressure.faces_path(str(work / "applied")))
+
+
+# --- Cp Max Calibration: the reference is Newtonian with Cp_max = 1.6 + 0.1 P + 0.2 x/L windward
+
+CP_MAX_P = {"A": 1.0, "B": 3.0}
+
+
+def cp_max_reference(c, S, mach, alpha, p, a):
+    n = S / np.linalg.norm(S, axis=1)[:, None]
+    sin_d = np.maximum(-(n @ wind_axes(alpha, 0.0)[0]), 0.0)
+    u = (c[:, 0] + a) / (2 * a)
+    return (1.6 + 0.1 * p + 0.2 * u) * sin_d**2
+
+
+def cp_max_lines(name, p, a):
+    return (f"case.name = {name}\ncase.param_names = P; Model.X_Min; Model.Length\n"
+            f"case.param_values = {p}; {-a}; {2 * a}\n")
+
+
+def test_cp_max_calibration(work):
+    from vsp_ntop import run_apply_cp_max, run_cp_max_fit
+    text = (f"work_dir = {work}\ncase = cpmax\nmodel = linear\nbasis = 1;x/L\nregression = least_squares\n"
+            "validation = points\nmax_points = 1500\nparameters = P\n")
+    for name, (a, b) in SHAPES.items():
+        c, S = spheroid(a, b)
+        rows = [pd.DataFrame({"M": m, "alpha": al, "x_mm": c[:, 0] * 1e3, "y_mm": c[:, 1] * 1e3,
+                              "z_mm": c[:, 2] * 1e3, "cp": cp_max_reference(c, S, m, al, CP_MAX_P[name], a)})
+                for m, al in CONDS]
+        pd.concat(rows).to_csv(work / f"{name}_cpmax.csv", index=False)
+        text += (cp_max_lines(name, CP_MAX_P[name], a) + f"case.table = {work / f'{name}_cpmax.csv'}\ncase.unit = mm\n"
+                 "case.aliases = Mach = M; AoA = alpha; x = x_mm; y = y_mm; z = z_mm; Cp = cp\n"
+                 + contributions(work, name))
+    (work / "cpmax.txt").write_text(text)
+    run_cp_max_fit.main(str(work / "cpmax.txt"))
+    r = json.load(open(work / "cpmax.ntvsp.cp_max_recipe.json"))
+    assert r["errors"]["Cp"]["cross_validated"]["rmse"] < 1e-9
+    assert r["errors"]["CN"]["fit"]["rmse"] < 1e-9 < r["errors"]["CN"]["method: newt"]["rmse"]
+    assert os.path.isfile(work / "cpmax_charts" / "Cp_max_fields.png")
+    a = 0.45
+    (work / "cpmax_apply.txt").write_text(f"work_dir = {work}\ncase = cpmax_applied\nrecipe = "
+                                          f"{work / 'cpmax.ntvsp.cp_max_recipe.json'}\n" + cp_max_lines("new", 2.0, a))
+    run_apply_cp_max.main(str(work / "cpmax_apply.txt"))
+    f = pd.read_csv(work / "cpmax_applied.ntvsp.cp_max_field.csv").iloc[0]
+    assert [f.X_Min, f.Length] == pytest.approx([-a, 2 * a])
+    assert [f.C0, f.C1, f.C2] == pytest.approx([1.8, 0.2, 0.0], abs=1e-9)

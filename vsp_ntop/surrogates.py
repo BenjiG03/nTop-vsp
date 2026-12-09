@@ -117,10 +117,13 @@ def pysr_fit(cond, methods, y, complexity, iterations, seed=0):
                           output_directory=out)
         r.fit(np.column_stack(list(cols.values())), (y - ym) / ys, variable_names=list(cols))
         equation = str(r.sympy())
+        eqs = r.equations_
+        front = [[int(c), float(l) * ys * ys, str(e)] for c, l, e in zip(eqs["complexity"], eqs["loss"],
+                                                                        eqs["sympy_format"])]
     finally:
         shutil.rmtree(out, ignore_errors=True)
     return {"equation": equation, "variables": list(cols), "methods": {f"m{i + 1}": m for i, m in enumerate(names)},
-            "scale": ys, "offset": ym}
+            "scale": ys, "offset": ym, "front": front}  # front: complexity, training mean squared error, equation
 
 
 def pysr_predict(state, cond, methods):

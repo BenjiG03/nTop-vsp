@@ -35,11 +35,13 @@ def columns(loc):
             "Mach sin(alpha)": loc["crossflow"]}
 
 
-def inputs(kind, loc):
-    """Kriging's inputs (the local variables) or PySR's (with sin delta and 1/sqrt(|M^2 - 1|))."""
+def inputs(kind, loc, params=None):
+    """Kriging's inputs (the local variables) or PySR's (with sin delta and 1/sqrt(|M^2 - 1|)); and the geometry
+    parameters."""
     if kind == "kriging":
-        return dict(loc)
-    return {**loc, "sin_delta": np.sin(loc["delta"]), "pg": compressibility(loc["Mach"])}
+        return af.model_inputs(kind, dict(loc), params)
+    return af.model_inputs(kind, {**loc, "sin_delta": np.sin(loc["delta"]), "pg": compressibility(loc["Mach"])},
+                           params)
 
 
 def _frame(s):
@@ -160,15 +162,21 @@ def reference_table(path, aliases, unit):
              t["Cp"][at.ravel() == i]) for i, u in enumerate(unique)]
 
 
-def evaluate(kind, model, values, loc):
-    return af.evaluate(kind, model, values, columns(loc), inputs(kind, loc))
+def significant(loads, tol=1e-6):
+    """Load coefficients whose reference is more than round-off: above ``tol`` x the largest reference load."""
+    ref = np.abs([x["reference"] for x in loads])
+    return [c for j, c in enumerate(LOADS) if ref[:, j].max() > tol * ref.max()]
 
 
-def save_recipe(path, f, methods, errors, training, settings):
+def evaluate(kind, model, values, loc, params=None):
+    return af.evaluate(kind, model, values, columns(loc), inputs(kind, loc, params), params)
+
+
+def save_recipe(path, f, methods, errors, training, settings, parameters):
     model = {"terms": [vars(t) for t in f.terms]} if f.kind == "linear" else {"state": f.state}
     af.save_recipe(path, {"format": FORMAT, "version": 1, "alpha_unit": "deg", "basis": list(CP_BASIS),
                           "methods": list(methods), "model": f.kind, **model, "errors": errors, "training": training,
-                          "settings": settings})
+                          "settings": settings, "parameters": parameters})
 
 
 def load_recipe(path):
@@ -183,6 +191,5 @@ def load_recipe(path):
                                                               if r.get("format") == af.FORMAT else ""))
     kind = r["model"]
     r["fitted"] = (kind, [af.Term(**t) for t in r["terms"]] if kind == "linear" else r["state"])
-    r["needs"] = sorted({t.method for t in r["fitted"][1] if t.method} if kind == "linear"
-                        else set(af.sg.needs(kind, r["state"])) | set(r["state"]["prior"]))
+    r["needs"] = sorted(af.model_methods(*r["fitted"]))
     return r

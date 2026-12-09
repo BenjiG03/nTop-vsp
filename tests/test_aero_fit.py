@@ -79,8 +79,9 @@ def method_tables(work, fl, k):
     return lines
 
 
-def reference_table(work, name, k, machs=MACHS, alphas=np.arange(-2.0, 12.5, 1.0), noise=0.0):
-    """A CFD-style table with its own column names (alpha in radians, a moment point 0.1 m further aft)."""
+def reference_table(work, name, k, machs=MACHS, alphas=np.arange(-2.0, 12.5, 1.0), noise=0.0, gain=1.0):
+    """A CFD-style table with its own column names (alpha in radians, a moment point 0.1 m further aft); ``gain``
+    scales the wedge's weight in CL."""
     rng = np.random.default_rng(1)
     path = os.path.join(work, name + ".csv")
     with open(path, "w", newline="") as f:
@@ -89,6 +90,7 @@ def reference_table(work, name, k, machs=MACHS, alphas=np.arange(-2.0, 12.5, 1.0
         for m in machs:
             for a in alphas:
                 v = truth(k, m, a) + noise * rng.standard_normal(6)
+                v[0] += (gain - 1.0) * TRUTH["CL"][0][2] * methods(k, m, a)["wedge"][0]
                 # move Cm to the table's moment point, 0.1 m aft: Cm' = Cm + (dx x F)_y / cref with F body
                 dv, lift, _ = wind_axes(a, 0.0)
                 force = v[1] * dv + v[0] * lift
@@ -359,6 +361,95 @@ def test_apply_needs_the_trained_methods(setup):
             ("work_dir", work), ("case", "applied2"), ("recipe", os.path.join(work, "ls4.ntvsp.recipe.json"))] + lines))
 
 
+# --- geometry parameters and Hierarchical Bayes: the wedge's CL weight varies with a parameter P
+
+GAIN_P = {"A": 1.0, "B": 3.0, "C": 2.0, "D": 2.5}
+
+
+def gain(p):
+    return 1.0 + 0.2 * (p - 2.0)
+
+
+@pytest.fixture(scope="module")
+def varied(tmp_path_factory, setup):
+    work, cases = setup
+    work = str(tmp_path_factory.mktemp("varied"))
+    out = {}
+    for n, c in cases.items():
+        ref = import_reference(work, "ref_" + n, reference_table(work, "cfd_" + n, CONFIGS[n], gain=gain(GAIN_P[n])))
+        out[n] = {**c, "reference": ref, "params": [("case.param_names", "P"), ("case.param_values", GAIN_P[n])]}
+    return work, out
+
+
+def varied_fit(work, cases, name, **extra):
+    lines = [("work_dir", work), ("case", name), ("basis", "1;alpha;Mach"), ("offsets", 1), ("charts", 0),
+             ("coefficients", "CL")] + list(extra.items())
+    for n in ("A", "B", "C"):
+        lines += case_lines(n, cases[n])[:4] + cases[n]["params"] + cases[n]["contributions"]
+    run_fit.main(settings(os.path.join(work, name + ".fit.txt"), lines))
+    return os.path.join(work, name + ".ntvsp.recipe.json")
+
+
+def varied_apply(work, cases, recipe, name, known=""):
+    d = cases["D"]
+    run_apply_fit.main(settings(os.path.join(work, name + ".txt"), [
+        ("work_dir", work), ("case", name), ("recipe", recipe)] + case_lines("D", d)[:4] + d["params"]
+        + [("case.known", known)] + d["contributions"]))
+    rows = run_database.read_table(os.path.join(work, name + ".ntvsp.coefficients.csv"))
+    want = np.array([truth(CONFIGS["D"], r["Mach"], r["AoA"])[0] + (gain(GAIN_P["D"]) - 1.0) * TRUTH["CL"][0][2]
+                     * methods(CONFIGS["D"], r["Mach"], r["AoA"])["wedge"][0] for r in rows])
+    return np.array([r["CL"] for r in rows]), want
+
+
+def test_geometry_parameter_term(varied):
+    work, cases = varied
+    plain = varied_fit(work, cases, "nop")
+    got, want = varied_apply(work, cases, plain, "nop_applied")
+    assert np.abs(got - want).max() > 1e-3  # without P the weight cannot follow the configuration
+    with_p = varied_fit(work, cases, "withp", parameters="P", charts=1)
+    assert os.path.isfile(os.path.join(work, "withp_charts", "CL_terms.png"))
+    r = af.load_recipe(with_p)
+    assert r["parameters"]["P"][:2] == pytest.approx([2.0, np.std([1.0, 3.0, 2.0])])
+    w = {(t.method, t.basis, t.parameter): t.weight for t in r["models"]["CL"][1]}
+    assert w[("wedge", "1", "P")] == pytest.approx(0.85 * 0.2 * r["parameters"]["P"][1], rel=1e-6)
+    got, want = varied_apply(work, cases, with_p, "withp_applied")
+    np.testing.assert_allclose(got, want, atol=1e-9)
+
+
+def test_parameter_must_be_given(varied):
+    work, cases = varied
+    with pytest.raises(DriverError, match="geometry parameter Q is not given"):
+        varied_fit(work, cases, "noq", parameters="Q")
+    recipe = varied_fit(work, cases, "withp2", parameters="P")
+    d = {**cases["D"], "params": []}
+    with pytest.raises(DriverError, match="needs geometry parameters P"):
+        varied_apply(work, {"D": d}, recipe, "noparam")
+
+
+def test_bayes_learns_the_spread_and_updates(varied):
+    """Without P, the configurations' wedge weights differ: the spread is learned, and a few known points of the
+    new configuration pull its prediction to the truth."""
+    work, cases = varied
+    recipe = varied_fit(work, cases, "bayes", model="bayes", basis="1;alpha", offsets=0, reveal=3, charts=1)
+    charts = sorted(os.listdir(os.path.join(work, "bayes_charts")))
+    assert charts == ["CL_configurations.png", "CL_curves.png", "CL_parity.png", "CL_terms.png", "summary.png"]
+    st = af.load_recipe(recipe)["models"]["CL"][1]
+    spread = {af.Term(**t).label(): np.sqrt(d) for t, d in zip(st["random"], st["D"])}
+    assert spread["wedge"] > 0.05 and spread["cone x alpha"] < 0.1 * spread["wedge"]
+    known = import_reference(work, "known_D", reference_table(work, "few_D", CONFIGS["D"], machs=(2.0,),
+                                                              alphas=(4.0, 6.0, 8.0), gain=gain(GAIN_P["D"])))
+    prior, want = varied_apply(work, cases, recipe, "bayes_prior")
+    sd_prior = run_database.frame(os.path.join(work, "bayes_prior.ntvsp.fit_sd.csv"))["CL"].to_numpy()
+    post, _ = varied_apply(work, cases, recipe, "bayes_post", known)
+    sd_post = run_database.frame(os.path.join(work, "bayes_post.ntvsp.fit_sd.csv"))["CL"].to_numpy()
+    e0, e1 = np.sqrt(np.mean((prior - want) ** 2)), np.sqrt(np.mean((post - want) ** 2))
+    assert e1 < 0.05 * e0
+    assert np.median(sd_post) < 0.5 * np.median(sd_prior)
+    with_p = varied_fit(work, cases, "bayes_p", model="bayes", basis="1;alpha", offsets=0, parameters="P")
+    got, want = varied_apply(work, cases, with_p, "bayes_p_applied")
+    np.testing.assert_allclose(got, want, atol=1e-6)  # P explains the spread: the family mean is the truth
+
+
 def test_recipe_is_plain_json(setup):
     work, cases = setup
     run_fit_case(work, cases, "ls5")
@@ -398,7 +489,9 @@ def test_kriging_interpolates():
 def test_kriging_with_methods(setup):
     """Universal kriging: the methods as trend terms, the correlated residual on top; transfers to configuration D."""
     work, cases = setup
-    r = run_fit_case(work, cases, "kr", model="kriging", validation="configuration")
+    r = run_fit_case(work, cases, "kr", model="kriging", validation="configuration", charts=1)
+    assert {"CL_kriging.png", "CL_parity.png", "CL_curves.png", "summary.png"} <= set(os.listdir(
+        os.path.join(work, "kr_charts")))
     for c, j in (("CL", 0), ("CD", 1), ("Cm", 4)):
         e = r["coefficients"][c]["errors"]
         assert r["coefficients"][c]["model"] == "kriging"
@@ -434,7 +527,8 @@ def test_pysr_beats_the_sum(setup):
     recipe's equation reproduces the fit."""
     work, cases = setup
     r = run_fit_case(work, cases, "sr", model="pysr", coefficients="CD", validation="configuration",
-                     pysr_iterations=15)
+                     pysr_iterations=15, charts=1)
+    assert os.path.isfile(os.path.join(work, "sr_charts", "CD_pysr.png"))
     e = r["coefficients"]["CD"]["errors"]
     assert e["cross_validated"]["rmse"] < 0.5 * e["sum_of_methods"]["rmse"], e
     assert set(af.needed_methods(r)) <= {"wedge", "cone"}

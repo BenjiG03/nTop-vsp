@@ -10,6 +10,7 @@ import numpy as np
 
 from . import duct as D
 from . import fit as F
+from . import geometry_params as GP
 from . import slices as S
 from . import vspmodel as M
 from .common import openvsp_dir, DriverError, Log, Settings, main_wrapper, run_vspscript, vsp_path, write_csv
@@ -252,7 +253,7 @@ def main(settings_path):
             c["name"] = f"{n}_{seen[n]}"
 
     lines, fuse_fits, fuse_tess, checks, rows, wings, carry = [], {}, {}, [], [], [], []
-    duct_fits, duct_checks = {}, []
+    duct_fits, duct_checks, params = {}, [], {}
     for k, c in enumerate(comps):
         name, kind = M.clean_name(c["name"]), c["kind"]
         set_name = c.get("set", "thick")
@@ -290,6 +291,7 @@ def main(settings_path):
                 fuse_fits[name] = f
                 fuse_tess[name] = (int(num(c, "tess_w", 33)), num(c, "panel_aspect", 1.5),
                                    num(c, "fwd_tess_cluster", 1.0), num(c, "aft_tess_cluster", 1.0))
+                params[name] = GP.fuselage(layers)
                 n_sec = len(f.sections)
                 checks.append((name, layers, frame, 0.0, 6 * n_sec, 32))
                 size = f.sections[-1].x - f.sections[0].x
@@ -320,6 +322,7 @@ def main(settings_path):
                     raise DriverError(f"{name}: accounting '{accounting}': expected whole, exposed or carryover")
                 if accounting == "carryover":
                     carry.append((name, frame, z0, exposed_stations, symmetry))
+                params[name] = GP.wing(exposed_stations, frame)
                 st0 = f.stations[0]
                 wings.append({"Name": name, "Accounting": accounting, "Extended": num(c, "extend", 0.0),
                               "Symmetry": symmetry, "Root_Span": root_span,
@@ -395,6 +398,10 @@ def main(settings_path):
             f"{r['Tip_Chord'] * 1000:.1f} mm, body {r['Body_Width'] * 1000:.1f} mm across, running "
             f"{r['Body_Length'] * 1000:.1f} mm aft of the root leading edge ({r['Body']})")
     write_csv(os.path.join(work, case + ".ntvsp.carryover.csv"), CARRY_COLS, [[r[c] for c in CARRY_COLS] for r in fins])
+    from .run_newtonian_mesh import read_stl
+    params["Model"] = GP.whole(read_stl(stl))
+    n = GP.write(os.path.join(work, case), params)
+    log(f"{n} geometry parameters of {', '.join(params) or 'no fuselage or wing'}: {case}.ntvsp.geometry.csv")
     for p in (stage1, stage2):
         os.remove(p)
     log("done")

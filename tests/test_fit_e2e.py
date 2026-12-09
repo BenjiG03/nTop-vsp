@@ -9,7 +9,7 @@ import os
 import numpy as np
 import pytest
 
-from cases import BASE_AREA, BASE_CENTER_MM, CP_WEIGHTS, CREF, FIT_WEIGHTS, MACHS, SREF
+from cases import BASE_AREA, BASE_CENTER_MM, CP_WEIGHTS, CREF, FIT_WEIGHTS, MACHS, SPHERE_EXTENT, SREF
 from conftest import WORK
 
 pytestmark = pytest.mark.e2e
@@ -88,6 +88,35 @@ def test_kriging_fit_and_apply(results):
     for r in _rows("fit_kriging_applied.ntvsp.coefficients.csv"):
         for c in ("CL", "CD"):
             assert r[c] == pytest.approx(points[(r["Mach"], r["AoA"], c)], rel=1e-9, abs=1e-12)
+
+
+def test_bayes_fit_and_known_points(results):
+    """Hierarchical Bayes through the blocks; Apply Aero Fit with the reference as Known Points gives the fit's own
+    values (each configuration's posterior) and writes their standard deviations."""
+    recipe = json.load(open(os.path.join(WORK, "fit_bayes.ntvsp.recipe.json")))
+    assert all(recipe["coefficients"][c]["model"] == "bayes" for c in ("CL", "CD"))
+    points = {(r["Mach"], r["AoA"], r["Coefficient"]): r["Fit"] for r in _rows("fit_bayes.ntvsp.fit_points.csv")
+              if r["Case"] == "plate"}
+    for r in _rows("fit_bayes_applied.ntvsp.coefficients.csv"):
+        for c in ("CL", "CD"):
+            assert r[c] == pytest.approx(points[(r["Mach"], r["AoA"], c)], rel=1e-6, abs=1e-9)
+    sd = _rows("fit_bayes_applied.ntvsp.fit_sd.csv")
+    assert all(np.isfinite(r["CL"]) and r["CL"] >= 0 for r in sd)
+    assert "CL_configurations.png" in os.listdir(os.path.join(WORK, "fit_bayes_charts"))
+
+
+def test_cp_max_calibration_feeds_newtonian(results):
+    """Cp Max Calibration on the sphere's windward faces; Apply's field, evaluated by nTop at the faces of a User
+    Defined Newtonian run, is C0 + C1 u, u = (x - X_Min) / Length."""
+    f = _rows("cp_max_applied.ntvsp.cp_max_field.csv")[0]
+    extent = dict(SPHERE_EXTENT)
+    assert [f["X_Min"], f["Length"]] == pytest.approx([extent["Model.X_Min"], extent["Model.Length"]])
+    assert 1.0 < f["C0"] < 2.0  # 0.9 x the stagnation Cp_max, plus the constant offset spread over sin^2 delta
+    v = np.loadtxt(os.path.join(WORK, "mesh_sphere_cp_max.ntvsp.mesh_cp_max.csv"), delimiter=",")
+    u = (v[:, 0] / 1000.0 - f["X_Min"]) / f["Length"]
+    np.testing.assert_allclose(v[:, 3], f["C0"] + f["C1"] * u + f["C2"] * u * u, rtol=1e-6, atol=1e-9)
+    assert os.path.isfile(os.path.join(WORK, "mesh_sphere_cp_max.ntvsp.coefficients.csv"))
+    assert "Cp_max_fields.png" in os.listdir(os.path.join(WORK, "cp_max_charts"))
 
 
 def test_cp_fit_and_apply(results):

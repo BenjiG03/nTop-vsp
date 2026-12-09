@@ -9,9 +9,11 @@ import os
 import numpy as np
 
 from . import aerofit as af
+from . import geometry_params as GP
 from .common import DriverError, Log, Settings, main_wrapper, write_csv
 from .run_database import COEFFICIENTS
-from .run_fit import method_values, parse_cases
+from .reference import Reference
+from .run_fit import case_parameters, method_values, parse_cases
 
 HEADER = ("Mach", "Altitude", "AoA", "Beta", "CD", "CY", "CL", "Cl", "Cm", "Cn", "Sref", "Bref", "Cref", "Xref", "Yref",
           "Zref")
@@ -47,7 +49,25 @@ def main(settings_path):
         log(f"warning: {int(outside.sum())} of {len(conds)} conditions are outside the training range (Mach "
             f"{span['Mach'][0]:g} to {span['Mach'][1]:g}, alpha {span['AoA'][0]:g} to {span['AoA'][1]:g}, beta "
             f"{span['Beta'][0]:g} to {span['Beta'][1]:g}): extrapolated")
-    out = af.apply(recipe, values, mach, alpha, beta)
+    scale = recipe.get("parameters", {})
+    params = {}
+    if scale:
+        cfg = case_parameters(found[0])
+        params = {n: np.full(len(conds), v) for n, v in GP.scaled(cfg, scale, "Apply Aero Fit").items()}
+        far = GP.outside(cfg, scale)
+        if far:
+            log(f"warning: geometry parameters outside the training configurations: {'; '.join(far)}: extrapolated")
+    known = None
+    bayes = [c for c, (kind, _) in recipe["models"].items() if kind == "bayes"]
+    if found[0].get("known", "").strip():
+        if not bayes:
+            log("note: Known Points update Hierarchical Bayes models only; this recipe has none")
+        else:
+            ref = Reference(found[0]["known"])
+            known = ref.at(conds, flight.ref)
+            log(f"known points: {ref.describe()}; update {', '.join(bayes)} with "
+                + ", ".join(f"{int(np.isfinite(known[:, COEFFICIENTS.index(c)]).sum())} {c}" for c in bayes))
+    out, sd = af.apply(recipe, values, mach, alpha, beta, params, known)
     if not np.isfinite(out).all():
         log(f"warning: {int((~np.isfinite(out)).any(axis=1).sum())} conditions give non-finite coefficients (a PySR "
             "equation dividing by zero?)")
@@ -62,6 +82,12 @@ def main(settings_path):
     base = os.path.join(work, case)
     write_csv(base + ".ntvsp.coefficients.csv", HEADER, rows)
     log(f"{len(rows)} conditions: {base}.ntvsp.coefficients.csv")
+    if bayes:
+        write_csv(base + ".ntvsp.fit_sd.csv", ["Mach", "Altitude", "AoA", "Beta"] + list(COEFFICIENTS),
+                  [[c["Mach"], c["Altitude"], c["AoA"], c["Beta"], *v] for c, v in zip(conds, sd)])
+        log(f"standard deviations of {', '.join(bayes)} (Hierarchical Bayes; NaN: other models): "
+            f"{base}.ntvsp.fit_sd.csv; median " + ", ".join(f"{c} {np.median(sd[:, COEFFICIENTS.index(c)]):.3g}"
+                                                             for c in bayes))
     log("done")
     log.close()
 

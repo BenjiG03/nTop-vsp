@@ -11,6 +11,7 @@ import os
 import numpy as np
 
 from . import aerofit as af
+from . import geometry_params as GP
 from .common import DriverError, Log, Settings, main_wrapper, write_csv
 from .flight import Flight
 from .reference import Reference
@@ -86,7 +87,7 @@ def method_values(case, log):
 def gather(cases, log):
     """Every case's conditions, method values and reference values on one long table."""
     data = {k: [] for k in ("Mach", "Altitude", "AoA", "Beta", "group", "reference")}
-    per_case, sizes, methods, training = [], [], [], []
+    per_case, sizes, methods, training, configs = [], [], [], [], []
     for i, c in enumerate(cases):
         if not c.get("reference", "").strip():
             raise DriverError(f"case {c['name']}: no Reference connected")
@@ -102,6 +103,7 @@ def gather(cases, log):
         data["group"] += [i] * len(conds)
         data["reference"].append(target)
         per_case.append(values)
+        configs.append(case_parameters(c))
         sizes.append(len(conds))
         methods += [m for m in values if m not in methods]
         training.append({"name": c["name"], "reference": ref.base, "methods": list(values),
@@ -116,7 +118,27 @@ def gather(cases, log):
     out = {k: np.asarray(v, float) for k, v in data.items() if k != "reference"}
     out["group"] = out["group"].astype(int)
     out["reference"] = np.vstack(data["reference"])
-    return out, values, methods, training
+    return out, values, methods, training, configs
+
+
+def case_parameters(c):
+    """A case's geometry parameters: its OpenVSP Model's and its Parameter Names and Values."""
+    return GP.configuration(c.get("model", ""), c.get("param_names", ""), c.get("param_values", ""), c["name"])
+
+
+def parameter_columns(data, configs, names, training, log):
+    """Scale the chosen geometry parameters over the configurations; per-row columns into ``data['params']``."""
+    scale = GP.scaling(configs, names, [t["name"] for t in training])
+    for n, (m, sd, lo, hi) in scale.items():
+        if lo == hi:
+            log(f"note: geometry parameter {n} = {lo:.4g} in every configuration: its terms add nothing")
+    for t, cfg in zip(training, configs):
+        t["parameters"] = {n: cfg[n] for n in names}
+    data["params"] = {n: (np.array([configs[g][n] for g in data["group"]]) - m) / sd
+                      for n, (m, sd, _, _) in scale.items()}
+    if names:
+        log(f"geometry parameters (centred, scaled): {', '.join(names)}")
+    return scale
 
 
 def fit_coefficient(c, data, values, methods, settings, splits_mode, log):
@@ -130,8 +152,9 @@ def fit_coefficient(c, data, values, methods, settings, splits_mode, log):
     y, group = data["reference"][rows, j], data["group"][rows]
     splits = af.folds(group, splits_mode)
     cond = {"Mach": d["Mach"], "AoA": d["AoA"], "Beta": d["Beta"]}
+    params = {n: v[rows] for n, v in data["params"].items()}
     f = af.fit_model(y, {m: sub[m][:, j] for m in methods}, af.aero_columns(settings["basis"], d["Mach"], d["AoA"]),
-                     af.aero_inputs(settings["model"], cond), splits, settings, log, c)
+                     af.aero_inputs(settings["model"], cond, params), splits, settings, log, c, group, params)
     if f is None:
         log(f"{c}: no method gives {c}; not fitted")
         return None
@@ -143,7 +166,7 @@ def fit_coefficient(c, data, values, methods, settings, splits_mode, log):
             errors["method: " + m] = af.metrics(y, sub[m][:, j])
     _log_fit(c, f, errors, len(rows), len(splits), log)
     return {"fit": f, "errors": errors, "y": y, "group": group, "data": d, "rows": rows, "sum": total,
-            "methods": {m: sub[m][:, j] for m in methods}}
+            "methods": {m: sub[m][:, j] for m in methods}, "params": params}
 
 
 def _log_fit(c, f, errors, n, folds, log):
@@ -158,8 +181,14 @@ def _log_fit(c, f, errors, n, folds, log):
         log(f"{c}: note: {f.note}")
     for t in f.terms:
         log(f"{c} term {t.label()}: weight {t.weight:.6g}")
-    if f.kind != "linear":
+    if f.kind not in ("linear", "bayes"):
         log(f"{c} {f.kind}: {af.describe(f)}")
+    if f.kind == "bayes":
+        st = f.state
+        for t, d in zip(st["random"], st["D"]):
+            log(f"{c} configuration spread of {af.Term(**t).label()}: SD {np.sqrt(d):.4g}")
+        log(f"{c}: scatter about each configuration's own weights: SD {np.sqrt(st['sigma2']):.4g}"
+            + (f"; a held-out configuration's update sees {st['reveal']} of its points" if st["reveal"] else ""))
     e = errors
     log(f"{c}: {n} points, {folds} folds; RMS fit {e['fit']['rmse']:.4g} (R2 {e['fit']['r2']:.5f}), cross-validated "
         f"{e['cross_validated']['rmse']:.4g}, sum of methods {e['sum_of_methods']['rmse']:.4g}")
@@ -183,7 +212,11 @@ def fit_settings(s, bases=af.BASIS):
            "shrink": s.text("shrink", "zero") == "baseline",
            "baseline": [m.strip() for m in s.text("baseline_methods", "").split(";") if m.strip()],
            "model": s.text("model", "linear"), "inputs": s.text("inputs", "methods"),
-           "pysr_complexity": s.integer("pysr_complexity", 20), "pysr_iterations": s.integer("pysr_iterations", 40)}
+           "pysr_complexity": s.integer("pysr_complexity", 20), "pysr_iterations": s.integer("pysr_iterations", 40),
+           "parameters": [p.strip() for p in s.text("parameters", "").split(";") if p.strip()],
+           "reveal": s.integer("reveal", 3)}
+    if out["reveal"] < 0:
+        raise DriverError(f"Revealed Points = {out['reveal']}: expected 0 or more")
     if out["model"] not in af.MODELS:
         raise DriverError(f"model = {out['model']}: expected one of {', '.join(af.MODELS)}")
     if out["inputs"] not in af.INPUTS:
@@ -198,12 +231,14 @@ def fit_settings(s, bases=af.BASIS):
 def describe_settings(settings, n_cases):
     model = (f"linear, basis {', '.join(settings['basis'])}" + (" with offsets" if settings["offsets"] else "")
              + f"; {settings['regression']}" + ("; nonnegative weights" if settings["positive"] else "")
-             if settings["model"] == "linear" else settings["model"]
+             if settings["model"] == "linear" else
+             f"hierarchical Bayes, basis {', '.join(settings['basis'])}" if settings["model"] == "bayes" else settings["model"]
              + (f" (complexity {settings['pysr_complexity']}, {settings['pysr_iterations']} iterations)"
                 if settings["model"] == "pysr" else ""))
     return (f"fit: {n_cases} configurations; {model}; inputs: {INPUT_NAMES[settings['inputs']]}"
             + (" shrunk toward the baseline" if settings["shrink"] else "")
-            + (f"; baseline: {', '.join(settings['baseline'])}" if settings["baseline"] else ""))
+            + (f"; baseline: {', '.join(settings['baseline'])}" if settings["baseline"] else "")
+            + (f"; geometry parameters: {', '.join(settings['parameters'])}" if settings["parameters"] else ""))
 
 
 def check_baseline(settings, methods):
@@ -226,8 +261,9 @@ def main(settings_path):
         raise DriverError(f"case names must differ: {', '.join(names)}")
     settings = fit_settings(s)
     log(describe_settings(settings, len(cases)))
-    data, values, methods, training = gather(cases, log)
+    data, values, methods, training, configs = gather(cases, log)
     check_baseline(settings, methods)
+    scale = parameter_columns(data, configs, settings["parameters"], training, log)
     wanted = [c.strip() for c in s.text("coefficients", "").split(";") if c.strip()]
     bad = [c for c in wanted if c not in COEFFICIENTS]
     if bad:
@@ -244,9 +280,11 @@ def main(settings_path):
     base = os.path.join(work, case)
     span = {k: [float(data[k].min()), float(data[k].max())] for k in ("Mach", "AoA", "Beta")}
     recipe = af.recipe(fits, methods, {"cases": training, "range": span}, settings)
+    recipe["parameters"] = scale
     af.save_recipe(base + ".ntvsp.recipe.json", recipe)
-    write_csv(base + ".ntvsp.fit_terms.csv", ["Coefficient", "Method", "Basis", "Weight"],
-              [[c, t.method or "", t.basis, t.weight] for c, f in fits.items() for t in f["fit"].terms])
+    write_csv(base + ".ntvsp.fit_terms.csv", ["Coefficient", "Method", "Basis", "Parameter", "Weight"],
+              [[c, t.method or "", t.basis, t.parameter or "", t.weight] for c, f in fits.items()
+               for t in f["fit"].terms])
     write_csv(base + ".ntvsp.fit_metrics.csv", ["Coefficient", "Model", "RMSE", "R2", "Max_Error"],
               [[c, k, e["rmse"], e["r2"], e["max_error"]] for c, f in fits.items() for k, e in f["errors"].items()])
     header = ["Case", "Mach", "Altitude", "AoA", "Beta", "Coefficient", "Reference", "Fit", "Cross_Validated",

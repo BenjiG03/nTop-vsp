@@ -21,6 +21,7 @@ ON_MODEL = {"sphere": (SPHERE_MODEL, 0, True), "plate": (MODEL, 1, False), "cone
 USER_CP_MAX = 1.5
 CP_TABLE = "sphere_cfd.csv"  # Cp Fit's reference: CP_WEIGHTS[0] x modified Newtonian + CP_WEIGHTS[1]
 CP_WEIGHTS = (0.9, 0.03)
+SPHERE_EXTENT = (("Model.X_Min", -SPHERE_R), ("Model.Length", 2 * SPHERE_R))  # Cp Max Calibration's x/L frame (m)
 CP_ALIASES = ("Mach = M; AoA = alpha", "x = x_mm; y = y_mm; z = z_mm; Cp = cp")
 DEG = np.radians(1.0)
 

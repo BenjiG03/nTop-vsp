@@ -9,8 +9,9 @@ chord and moment point):
   Correction**.
 
 **Aero Database (VSP)** sums any mix of them, each over its own Mach range, into a six-degree-of-freedom database.
-**Aero Fit (VSP)** models reference tables (CFD, test data) from the methods by linear regression, PySR or kriging
-and returns a recipe for new configurations; **Cp Fit (VSP)** does the same on per-face surface Cp and integrates.
+**Aero Fit (VSP)** models reference tables (CFD, test data) from the methods by linear regression, PySR, kriging or
+hierarchical Bayes and returns a recipe for new configurations; **Cp Fit (VSP)** does the same on per-face surface Cp
+and integrates; **Cp Max Calibration (VSP)** fits a Cp_max field for Modified Newtonian.
 **Center of Pressure (VSP)** and **Polar Plot (VSP)** read it. Because the geometry stays parametric in nTop, its
 inputs can be database variables too: `examples/x59_doe.py` runs a design of experiments over an X-59-style wing.
 
@@ -63,7 +64,7 @@ Command blocks.
 | OpenVSP Fuselage (VSP) | text | implicit bodies as OpenVSP Fuselages |
 | OpenVSP Wing (VSP) | text | implicit lifting surfaces as Wings: span axes, symmetry, extension into the body, force accounting |
 | OpenVSP Duct (VSP) | text | the side wall of a body with planar ends, as an open Fuselage |
-| OpenVSP Model (VSP) | model path | builds `<case>.vsp3` from component lines |
+| OpenVSP Model (VSP) | model path | builds `<case>.vsp3` from component lines; geometry parameters |
 | OpenVSP Model Check (VSP) | list of reals | per component: distance from the OpenVSP surface to the nTop contours |
 | OpenVSP Model Mesh (VSP) | mesh | OpenVSP's tessellation |
 | OpenVSP CAD Export (VSP) | file path | STEP or IGES by OpenVSP's own export: trimmed, stitched or untrimmed |
@@ -93,11 +94,13 @@ Command blocks.
 | External Force Contribution (VSP) | text | your Python tool's force along a declared line of action |
 | Reference Aero Table (VSP) | results path | a reference table with column aliases, as a coefficient table |
 | Aero Fit Case (VSP) | text | one configuration: reference, methods (flight condition + contributions, or a database) |
-| Aero Fit (VSP) | recipe path | a model of the references (linear, PySR, kriging); metrics and charts |
+| Aero Fit (VSP) | recipe path | a model of the references (linear, PySR, kriging, hierarchical Bayes); metrics and charts |
 | Apply Aero Fit (VSP) | results path | a recipe on one configuration's methods |
 | Cp Fit Case (VSP) | text | one configuration: reference surface Cp, methods with exported pressures |
 | Cp Fit (VSP) | recipe path | a model of the reference Cp per face; Cp and integrated-load metrics |
 | Apply Cp Fit (VSP) | results path | a Cp recipe on one configuration's exported pressures, integrated |
+| Cp Max Calibration (VSP) | recipe path | Cp_max(x/L) for Modified Newtonian, fitted to windward reference Cp |
+| Apply Cp Max Calibration (VSP) | scalar field | the Cp_max field of one configuration, for Cp Max Field |
 | Aero Database (VSP) | results path | sums contributions at every condition; design variables; DOE file |
 | Aero Database Coefficient / Table (VSP) | list of reals / table | one column, or the whole database |
 | Center of Pressure (VSP) | list of points | centres of pressure, or each alpha sweep's aerodynamic centre |
@@ -279,6 +282,18 @@ body-axis signs) gets one **Model**:
   α (rad), sin α, sin α·|sin α| (crossflow), 1/√|Mach²−1| (held at 1/0.3 near Mach 1) and the methods' C.
 - **Kriging**: a trend (constant + w · C_method) plus a Gaussian process over Mach, α and β (those that vary;
   Gaussian correlation, a nugget for scatter between configurations), hyperparameters by maximum likelihood.
+- **Hierarchical Bayes**: the linear terms, each configuration's weights drawn about the family's (a linear mixed
+  model: family weights, their spread across configurations and the scatter by maximum likelihood). A new
+  configuration starts from the family's weights; **Known Points** on Apply (a few reference points of it) update
+  them, with standard deviations. Leaving a configuration out shows its update **Revealed Points** of it.
+
+**Geometry parameters.** **OpenVSP Model (VSP)** writes `<case>.ntvsp.geometry.csv`: per fuselage Length, Diameter
+(of the largest section area), Fineness, Nose_Length, Nose_Fineness, Volume, Wetted_Area, Width, Height,
+Width_Height, Base_Area; per wing Span, Root_Chord, Tip_Chord, Taper, Planform_Area, Aspect_Ratio, LE_Sweep (deg),
+Thickness; and Model X_Min, X_Max, Length, Span, Height (SI, named `Component.Name`). The case blocks read them from
+their **OpenVSP Model**, plus **Parameter Names** and **Values** of your own. **Geometry Parameters** on the fit picks
+those that enter: Linear and Bayes multiply each term by each (centred and scaled over the training configurations);
+Kriging and PySR take them as inputs. Apply blocks need the same parameters and log any outside the training range.
 
 **Fit Inputs**: **Method Contributions** (the methods enter the model); **Reference Only** (Mach, α, β alone;
 Linear: offset terms), the baseline the methods should beat; **Residual** (the reference minus the **Baseline
@@ -296,10 +311,12 @@ Methods**' sum, modelled from Mach, α, β alone; the methods stay at weight 1).
    reference minus their sum); validation refits the model per fold: leave one configuration out, 5 folds of points,
    or an 80/20 holdout (metrics on the held-out fifth). Writes `<case>.ntvsp.recipe.json` (the output, with each coefficient's model), `.fit_terms.csv` (linear
    terms), `.fit_metrics.csv` (fit, cross-validated, sum of methods, each method alone), `.fit_points.csv` and
-   `<case>_charts/` (summary, parity, curves against α; linear: term sizes, selection path). The log prints PySR's
-   equation and kriging's trend and correlation lengths.
+   `<case>_charts/`: for every model summary, parity and curves against α; then linear term sizes and selection
+   path, Bayes term sizes and each configuration's weights, kriging correlation lengths, PySR error against equation
+   size.
 4. **Apply Aero Fit (VSP)**: the recipe on a configuration's methods (same Names); unfitted coefficients are the plain
-   sum. Writes a coefficient table for Coefficients Contribution. Conditions outside the training range are logged.
+   sum. Writes a coefficient table for Coefficients Contribution (Bayes: and `.fit_sd.csv`). Conditions outside the
+   training range are logged.
 
 5. **Cp Fit (VSP)** corrects surface pressure instead of coefficients. **Cp Fit Case (VSP)**: a reference table of
    surface Cp (one row per point per condition: Mach, AoA, Beta, x, y, z, Cp; **Aliases**, **Length Unit**) and
@@ -309,8 +326,14 @@ Methods**' sum, modelled from Mach, α, β alone; the methods stay at weight 1).
    component, M sin α. Same Model, Fit Inputs, regression and validation; Linear bases {1, sin δ, sin²δ, Mach,
    1/√|Mach²−1|, cos φ, x/L, M sin α}. **Max Points** faces are sampled, area-weighted. Leaving configurations out
    also validates the integrated loads. Writes `.cp_recipe.json`, `.cp_fit_metrics.csv` (Cp and CA…Cn),
-   `.cp_fit_loads.csv`, `.cp_fit_points.csv`. **Apply Cp Fit (VSP)** evaluates it on a configuration's exported
-   pressures and integrates (optionally exporting the corrected pressures).
+   `.cp_fit_loads.csv`, `.cp_fit_points.csv`, `<case>_charts/` (Cp and loads parity, the model's charts). **Apply Cp
+   Fit (VSP)** evaluates it on a configuration's exported pressures and integrates (optionally exporting the
+   corrected pressures).
+6. **Cp Max Calibration (VSP)**: windward, Modified Newtonian is Cp = Cp_max sin²δ, linear in Cp_max, so Cp_max(x/L)
+   = Σ w · basis {1, x/L, (x/L)²} (× each Geometry Parameter) is a linear regression (or Hierarchical Bayes) on the
+   Cp Fit Cases' windward faces; x/L = (x − Model.X_Min) / Model.Length. Leeward faces are left out; the field does
+   not vary with Mach. **Apply Cp Max Calibration (VSP)** returns the configuration's field for Cp Max Field
+   (Stagnation Pressure User Defined).
 
 Moment weights hold for moments about comparable points. Study: `validation/aero_fit/REPORT.md`, example notebook
 `examples/Aero Fit.ntop`.
@@ -342,10 +365,12 @@ the **Freestream** (positive is drag). The driver divides by q Sref; the moment 
 ```
 
 `test_aero_fit.py` (about a minute, no nTop) recovers a known recipe from synthetic methods and checks kriging,
-PySR, residual fits and the holdout against it; `test_cp_fit.py` recovers a Cp mix on spheroids. The E2E tests (about 2 minutes) run
+PySR, residual fits, the holdout, geometry parameters and the Bayes update against it; `test_cp_fit.py` recovers a
+Cp mix and a Cp_max field on spheroids. The E2E tests (about 2 minutes) run
 `tests/e2e.ntop` with ntopcl: a sphere, a plate, a 15° cone and a diamond wing at Mach 3 and 8, checking the
 Newtonian, on-mesh, tangent and shock-expansion blocks, the database, the pressure export, both readers, Aero Fit
-(stepwise, kriging) on the plate, Cp Fit on the sphere's exported pressures and Base Drag against
+(stepwise, kriging, Bayes with Known Points) on the plate, Cp Fit and Cp Max Calibration (fed back to Newtonian
+on Mesh) on the sphere's exported pressures and Base Drag against
 closed-form answers. They need a signed-in nTop and only this repo. ntopcl runs at low priority on half the cores and is stopped
 above 8 GB (`NTOPCL_MAX_THREADS`, `NTOPCL_MEMORY_CAP_GB`). ntopcl may not exit after Run Command blocks; the runners
 stop it once the output is written.

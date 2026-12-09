@@ -11,9 +11,10 @@ import numpy as np
 import pandas as pd
 
 from . import cpfit as cf
+from . import geometry_params as GP
 from . import pressure
 from .common import DriverError, Log, Settings, main_wrapper, write_table
-from .run_fit import parse_cases
+from .run_fit import case_parameters, parse_cases
 from .run_newtonian_mesh import HEADER
 
 
@@ -36,6 +37,14 @@ def main(settings_path):
                           f"({', '.join(names) or 'none'}): give contributions the same Names as in training")
     surf = cf.Surface(methods, log, "applied")
     kind, model = recipe["fitted"]
+    scale = recipe.get("parameters", {})
+    cfg = case_parameters(found[0]) if scale else {}
+    scaled = GP.scaled(cfg, scale, "Apply Cp Fit")
+    far = GP.outside(cfg, scale)
+    if far:
+        log(f"warning: geometry parameters outside the training configurations: {'; '.join(far)}: extrapolated")
+    if kind == "bayes":
+        log("Hierarchical Bayes: the family's mean Cp (no known points of this configuration)")
     flight = methods[0].flight
     export = s.flag("export_pressure", 0)
     removed = pressure.clear(base)
@@ -48,14 +57,14 @@ def main(settings_path):
             continue
         n = len(surf.area)
         values.update({m: np.zeros(n) for m in recipe["methods"] if m not in values})
-        cp = cf.evaluate(kind, model, values, surf.local(cond))
+        cp = cf.evaluate(kind, model, values, surf.local(cond), {p: np.full(n, v) for p, v in scaled.items()})
         if not np.isfinite(cp).all():
             log(f"warning: {_cond(cond)}: {int((~np.isfinite(cp)).sum())} faces have non-finite Cp (a PySR equation "
                 "dividing by zero?); they are left out of the loads")
             cp = np.where(np.isfinite(cp), cp, 0.0)
         outside += any(not span[k][0] - 1e-6 <= cond[k] <= span[k][1] + 1e-6 for k in span)
         ref = surf.ref
-        rows.append([cond["Mach"], cond["AoA"], cond["Beta"], *surf.loads(cp), ref[0], ref[2], ref[2], *ref[3]])
+        rows.append([cond["Mach"], cond["AoA"], cond["Beta"], *surf.loads(cp), ref[0], ref[1], ref[2], *ref[3]])
         if export:
             for row in pressure.cases_at(flight, pd.DataFrame([cond])).itertuples():
                 pressure.write(base, row.Case, surf.centroids, row.Pressure + row.Dynamic_Pressure * cp)

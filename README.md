@@ -273,7 +273,8 @@ Weights need not sum to 1.
    Aero Database. The contribution **Name** identifies a method across configurations (absent: zero).
 3. **Aero Fit (VSP)**: the reference is interpolated (multilinear) to each flight condition inside its grid and moved
    to the flight condition's reference. Regression: Least Squares, Ridge, Lasso or Forward Stepwise (fewest terms
-   within 1% of the best cross-validated error); **Max Terms**, **Nonnegative Weights**; cross-validation leaves one
+   within 1% of the best cross-validated error); **Max Terms**, **Nonnegative Weights**; **Shrink Toward** Prior
+   Methods starts the named methods at weight 1 and fits deviations from their sum; cross-validation leaves one
    configuration out (or 5 folds of points). Writes `<case>.ntvsp.recipe.json` (the output), `.fit_terms.csv`,
    `.fit_metrics.csv` (fit, cross-validated, sum of methods, each method alone), `.fit_points.csv` and
    `<case>_charts/` (summary, parity, curves against α, term sizes, selection path).

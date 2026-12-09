@@ -125,14 +125,15 @@ def fit_coefficient(c, data, values, methods, settings, splits_mode, log):
     rows = np.flatnonzero(ok)
     d = {k: data[k][rows] for k in ("Mach", "Altitude", "AoA", "Beta")}
     sub = {m: v[rows] for m, v in values.items()}
-    X, terms = af.design(sub, j, d["Mach"], d["AoA"], methods, settings["basis"], settings["offsets"])
+    X, terms, w0 = af.design(sub, j, d["Mach"], d["AoA"], methods, settings["basis"], settings["offsets"],
+                             settings["prior"])
     if not terms:
         log(f"{c}: no method gives {c}; not fitted")
         return None
     y, group = data["reference"][rows, j], data["group"][rows]
     splits = af.folds(group, splits_mode)
     f = af.fit(X, y, terms, splits, settings["regression"], settings["strength"], settings["max_terms"],
-               settings["positive"])
+               settings["positive"], w0 if settings["prior"] else None)
     total = sum((sub[m][:, j] for m in methods), np.zeros(len(rows)))
     errors = {"fit": af.metrics(y, f.fitted), "cross_validated": af.metrics(y, f.cross_validated),
               "sum_of_methods": af.metrics(y, total)}
@@ -177,12 +178,20 @@ def main(settings_path):
         raise DriverError("switch on at least one basis function")
     settings = {"basis": bases, "offsets": s.flag("offsets", 0), "regression": s.text("regression", "least_squares"),
                 "strength": s.real("strength", 0.0), "max_terms": s.integer("max_terms", 0),
-                "positive": s.flag("positive", 0), "validation": s.text("validation", "configuration")}
+                "positive": s.flag("positive", 0), "validation": s.text("validation", "configuration"),
+                "prior": [m.strip() for m in s.text("prior_methods", "").split(";") if m.strip()]
+                if s.text("prior", "zero") == "methods" else []}
     if settings["validation"] not in VALIDATIONS:
         raise DriverError(f"validation = {settings['validation']}: expected one of {', '.join(VALIDATIONS)}")
+    if s.text("prior", "zero") == "methods" and not settings["prior"]:
+        raise DriverError("Shrink Toward is Prior Methods: name at least one in Prior Methods")
     log(f"fit: {len(cases)} configurations; basis {', '.join(bases)}" + (" with offsets" if settings["offsets"] else "")
-        + f"; {settings['regression']}" + ("; nonnegative weights" if settings["positive"] else ""))
+        + f"; {settings['regression']}" + ("; nonnegative weights" if settings["positive"] else "")
+        + (f"; prior: weight 1 on {', '.join(settings['prior'])}" if settings["prior"] else ""))
     data, values, methods, training = gather(cases, log)
+    unknown = [m for m in settings["prior"] if m not in methods]
+    if unknown:
+        raise DriverError(f"prior method {unknown[0]} is not a contribution Name: expected some of {', '.join(methods)}")
     wanted = [c.strip() for c in s.text("coefficients", "").split(";") if c.strip()]
     bad = [c for c in wanted if c not in COEFFICIENTS]
     if bad:

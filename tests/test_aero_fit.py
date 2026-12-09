@@ -223,6 +223,52 @@ def test_nonnegative_and_max_terms(setup):
     assert all(len(terms) <= 2 for terms in r["terms"].values())
 
 
+PRIOR = {"prior": "methods", "prior_methods": "wedge; cone"}
+
+
+def test_strong_ridge_shrinks_to_the_prior(setup):
+    work, cases = setup
+    for name, extra, want in (("ridge0", {}, 0.0), ("ridge1", PRIOR, 1.0)):
+        r = run_fit_case(work, cases, name, regression="ridge", strength=1e4, basis="1;alpha", offsets=0, **extra)
+        w = weights(r, "CL")
+        assert w.get(("wedge", "1"), 0.0) == pytest.approx(want, abs=1e-3)
+        assert w.get(("cone", "1"), 0.0) == pytest.approx(want, abs=1e-3)
+        assert abs(w.get(("cone", "alpha"), 0.0)) < 1e-3
+
+
+def test_stepwise_starts_from_the_prior():
+    """A reference equal to the prior's sum: no term added, the recipe is the prior."""
+    rng = np.random.default_rng(3)
+    X = rng.uniform(0.5, 2.0, (40, 4))
+    w0 = np.array([1.0, 0.0, 1.0, 0.0])
+    terms = [af.Term(m, "1") for m in "abcd"]
+    f = af.fit(X, X @ w0, terms, af.folds(np.zeros(40), "points"), "stepwise", prior=w0)
+    assert f.path["chosen"] == 0
+    assert {t.method: t.weight for t in f.terms} == pytest.approx({"a": 1.0, "c": 1.0})
+    assert np.max(np.abs(f.cross_validated - X @ w0)) < 1e-12
+
+
+@pytest.mark.parametrize("regression", ["least_squares", "ridge", "lasso", "stepwise"])
+def test_nonnegative_with_a_prior(setup, regression):
+    work, cases = setup
+    r = run_fit_case(work, cases, "pp_" + regression, regression=regression, positive=1, **PRIOR)
+    assert all(t.weight >= -1e-12 for terms in r["terms"].values() for t in terms)
+
+
+def test_prior_adds_the_constant_term(setup):
+    work, cases = setup
+    r = run_fit_case(work, cases, "pa", regression="ridge", strength=1e4, basis="alpha", offsets=0, **PRIOR)
+    assert weights(r, "CD")[("wedge", "1")] == pytest.approx(1.0, abs=1e-3)
+
+
+def test_prior_names_a_contribution(setup):
+    work, cases = setup
+    with pytest.raises(DriverError, match="prior method"):
+        run_fit_case(work, cases, "pbad", prior="methods", prior_methods="nope")
+    with pytest.raises(DriverError, match="Prior Methods"):
+        run_fit_case(work, cases, "pnone", prior="methods", prior_methods="")
+
+
 def test_pre_run_database_gives_the_same_fit(setup):
     work, cases = setup
     lines = [("work_dir", work), ("case", "dbfit"), ("basis", "1;alpha;Mach"), ("offsets", 1), ("charts", 0)]

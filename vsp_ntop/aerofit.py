@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass
 
 import numpy as np
-from scipy.optimize import nnls
+from scipy.optimize import lsq_linear, nnls
 
 from .common import DriverError
 
@@ -48,23 +48,26 @@ class Term:
         return self.method + (f" x {b}" if b else "")
 
 
-def design(values, j, mach, alpha, methods, bases, offsets):
-    """Columns basis x method coefficient ``j`` (methods with nonzero values only), then offsets: (X, terms)."""
-    cols, terms = [], []
+def design(values, j, mach, alpha, methods, bases, offsets, prior=()):
+    """Columns basis x method coefficient ``j`` (methods with nonzero values only), then offsets: (X, terms, w0).
+    ``prior``: methods whose constant term starts at weight 1 (w0; the term is added if basis 1 is off)."""
+    cols, terms, w0 = [], [], []
     for m in methods:
         v = values[m][:, j]
         if not np.any(v):
             continue
-        for b in bases:
+        for b in bases + (["1"] if m in prior and "1" not in bases else []):
             cols.append(basis(b, mach, alpha) * v)
             terms.append(Term(m, b))
+            w0.append(1.0 if m in prior and b == "1" else 0.0)
     if offsets:
         for b in bases:
             cols.append(basis(b, mach, alpha))
             terms.append(Term(None, b))
+            w0.append(0.0)
     keep = [i for i, c in enumerate(cols) if np.any(c)]
     X = np.column_stack([cols[i] for i in keep]) if keep else np.zeros((len(mach), 0))
-    return X, [terms[i] for i in keep]
+    return X, [terms[i] for i in keep], np.array([w0[i] for i in keep])
 
 
 def folds(groups, mode, k=5):
@@ -86,27 +89,47 @@ def metrics(y, p):
             "r2": float(1.0 - np.sum(r**2) / ss) if ss > 0 else float("nan")}
 
 
-# --- solvers on scaled columns
+# --- solvers on scaled columns; ``lower``: None (unbounded) or each weight's lower bound
 
-def _lsq(X, y, positive):
+def _lsq(X, y, lower):
     if X.shape[1] == 0:
         return np.zeros(0)
-    if positive:
+    if lower is None:
+        return np.linalg.lstsq(X, y, rcond=None)[0]
+    if not np.any(lower):
         return nnls(X, y, maxiter=50 * X.shape[1] + 100)[0]
-    return np.linalg.lstsq(X, y, rcond=None)[0]
+    return lsq_linear(X, y, bounds=(lower, np.inf), method="bvls").x
 
 
-def _ridge(X, y, strength, positive):
-    if positive:
-        from sklearn.linear_model import Ridge
-        return Ridge(alpha=strength * len(y), fit_intercept=False, positive=True).fit(X, y).coef_
+def _ridge(X, y, strength, lower):
     k = X.shape[1]
-    return np.linalg.solve(X.T @ X + strength * len(y) * np.eye(k), X.T @ y)
+    if lower is None:
+        return np.linalg.solve(X.T @ X + strength * len(y) * np.eye(k), X.T @ y)
+    return _lsq(np.vstack([X, np.sqrt(strength * len(y)) * np.eye(k)]), np.concatenate([y, np.zeros(k)]), lower)
 
 
-def _lasso(X, y, strength, positive):
-    from sklearn.linear_model import Lasso
-    return Lasso(alpha=strength, fit_intercept=False, positive=positive, max_iter=100000, tol=1e-10).fit(X, y).coef_
+def _lasso(X, y, strength, lower):
+    if lower is None or not np.any(lower):
+        from sklearn.linear_model import Lasso
+        return Lasso(alpha=strength, fit_intercept=False, positive=lower is not None, max_iter=100000,
+                     tol=1e-10).fit(X, y).coef_
+    # bounds away from 0: coordinate descent on sklearn's objective |y - Xw|^2 / 2n + strength |w|_1
+    n, k = X.shape
+    w = np.maximum(np.zeros(k), lower)
+    r = y - X @ w
+    z = np.sum(X**2, axis=0) / n
+    for _ in range(100000):
+        step = 0.0
+        for j in np.flatnonzero(z):
+            rho = X[:, j] @ r / n + z[j] * w[j]
+            new = max(np.sign(rho) * max(abs(rho) - strength, 0.0) / z[j], lower[j])
+            if new != w[j]:
+                r -= X[:, j] * (new - w[j])
+                step = max(step, abs(new - w[j]))
+                w[j] = new
+        if step < 1e-10:
+            break
+    return w
 
 
 def _oof(X, y, splits, solve):
@@ -126,15 +149,22 @@ class Fit:
     note: str = ""
 
 
-def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms=0, positive=False):
-    """Weights of ``terms`` for ``y`` ~ X w, chosen as the regression asks; errors are RMS in units of y."""
+def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms=0, positive=False, prior=None):
+    """Weights of ``terms`` for ``y`` ~ X w, chosen as the regression asks; errors are RMS in units of y.
+    ``prior`` (weights w0): fit the deviation from X w0 instead, so ridge and lasso shrink toward w0 and stepwise
+    starts from it (0 terms = w0); Nonnegative bounds w0 + deviation."""
     if regression not in REGRESSIONS:
         raise DriverError(f"regression = {regression}: expected one of {', '.join(REGRESSIONS)}")
     n, k = X.shape
     scale = np.sqrt(np.mean(X**2, axis=0)) if k else np.ones(0)
     scale[scale == 0] = 1.0
     ys = float(np.sqrt(np.mean(y**2))) or 1.0
-    Xs, yy = X / scale, y / ys
+    w0 = np.zeros(k) if prior is None else np.asarray(prior, float) * scale / ys
+    Xs = X / scale
+    base = Xs @ w0  # the prior's prediction
+    yy = y / ys - base
+    lower = -w0 if positive else None
+    sub = lambda cols: None if lower is None else lower[cols]  # noqa: E731
     note, path = "", {}
 
     def rms(p):
@@ -142,8 +172,8 @@ def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms
 
     if regression in ("ridge", "lasso"):
         grid = [strength] if strength > 0 else list(STRENGTHS)
-        solve_at = (lambda s: lambda A, b: _ridge(A, b, s, positive)) if regression == "ridge" else \
-            (lambda s: lambda A, b: _lasso(A, b, s, positive))
+        solve_at = (lambda s: lambda A, b: _ridge(A, b, s, lower)) if regression == "ridge" else \
+            (lambda s: lambda A, b: _lasso(A, b, s, lower))
         rows = []
         for s in grid:
             w = solve_at(s)(Xs, yy)
@@ -165,11 +195,11 @@ def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms
             score = []
             for c in left:
                 cols = chosen_cols + [c]
-                score.append(rms(_oof(Xs[:, cols], yy, splits, lambda A, b: _lsq(A, b, positive))))
+                score.append(rms(_oof(Xs[:, cols], yy, splits, lambda A, b: _lsq(A, b, sub(cols)))))
             c = left[int(np.argmin(score))]
             chosen_cols.append(c)
             left.remove(c)
-            w = _lsq(Xs[:, chosen_cols], yy, positive)
+            w = _lsq(Xs[:, chosen_cols], yy, sub(chosen_cols))
             rows.append((len(chosen_cols), min(score), rms(Xs[:, chosen_cols] @ w), terms[c].label()))
             steps.append(list(chosen_cols))
         best = min(r[1] for r in rows)
@@ -177,20 +207,20 @@ def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms
         cols = steps[size]
         w = np.zeros(k)
         if cols:
-            w[cols] = _lsq(Xs[:, cols], yy, positive)
-        oof = _oof(Xs[:, cols], yy, splits, lambda A, b: _lsq(A, b, positive)) if cols else np.zeros(n)
+            w[cols] = _lsq(Xs[:, cols], yy, sub(cols))
+        oof = _oof(Xs[:, cols], yy, splits, lambda A, b: _lsq(A, b, sub(cols))) if cols else np.zeros(n)
         path = {"x": [r[0] for r in rows], "cv": [r[1] for r in rows], "train": [r[2] for r in rows],
                 "added": [r[3] for r in rows], "chosen": size, "kind": "terms"}
     else:
-        w = _lsq(Xs, yy, positive)
-        oof = _oof(Xs, yy, splits, lambda A, b: _lsq(A, b, positive))
+        w = _lsq(Xs, yy, lower)
+        oof = _oof(Xs, yy, splits, lambda A, b: _lsq(A, b, lower))
         if max_terms:
             note = "Max Terms applies to stepwise and lasso only"
         if k and np.linalg.cond(Xs) > 1e8:
             note = (note + "; " if note else "") + "nearly collinear terms: the weights are not unique (try ridge or stepwise)"
-    weights = w / scale * ys
+    weights = (w + w0) / scale * ys
     out = [Term(t.method, t.basis, float(v)) for t, v in zip(terms, weights) if abs(v) > 0.0]
-    return Fit(out, X @ weights, oof * ys, path, note)
+    return Fit(out, X @ weights, (oof + base) * ys, path, note)
 
 
 # --- recipes

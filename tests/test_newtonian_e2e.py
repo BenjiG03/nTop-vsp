@@ -146,7 +146,7 @@ def test_pressure_export_newtonian_sphere(results):
 
 def test_pressure_files_only_when_exported(results):
     exported = {f.split(".ntvsp.")[0] for f in results["_files"] if ".ntvsp.pressure" in f}
-    assert exported == {"mesh_sphere_export", "se_diamond", "fake"}
+    assert exported == {"mesh_sphere_export", "se_diamond", "fake", "cp_fit_applied"}
 
 
 def _reads(results):

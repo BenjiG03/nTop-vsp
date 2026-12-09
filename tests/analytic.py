@@ -7,6 +7,8 @@ import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq, minimize_scalar
 
+from vsp_ntop.geometry import wind_axes
+
 GAMMA = 1.4
 
 
@@ -119,6 +121,20 @@ def sphere(radius, levels):
         tri = np.concatenate([np.stack(t, axis=1) for t in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))])
     tri *= radius
     return tri, tri.mean(axis=1), 0.5 * np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+
+
+def sphere_cp_reference(path, weights, radius, machs, alphas):
+    """Surface Cp of a sphere at the origin: w0 x modified Newtonian (exact normals) + w1, at an icosphere's centroids;
+    columns M, alpha, x_mm, y_mm, z_mm, cp."""
+    _, c, _ = sphere(radius, 5)
+    n = c / np.linalg.norm(c, axis=1)[:, None]
+    with open(path, "w") as f:
+        f.write("M,alpha,x_mm,y_mm,z_mm,cp\n")
+        for m in machs:
+            for a in alphas:
+                v = wind_axes(a, 0.0)[0]
+                cp = weights[0] * cp_max_rayleigh(m) * np.maximum(-(n @ v), 0.0) ** 2 + weights[1]
+                f.writelines(",".join(repr(float(v)) for v in (m, a, *xyz, p)) + "\n" for xyz, p in zip(c * 1e3, cp))
 
 
 R_GAS, PRANDTL = 287.05, 0.72

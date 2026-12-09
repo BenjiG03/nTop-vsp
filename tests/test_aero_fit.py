@@ -228,7 +228,7 @@ def test_nonnegative_and_max_terms(setup):
     assert all(len(ts) <= 2 for ts in fitted_terms(r).values())
 
 
-PRIOR = {"prior": "methods", "prior_methods": "wedge; cone"}
+PRIOR = {"shrink": "baseline", "baseline_methods": "wedge; cone"}
 
 
 def test_strong_ridge_shrinks_to_the_prior(setup):
@@ -266,12 +266,58 @@ def test_prior_adds_the_constant_term(setup):
     assert weights(r, "CD")[("wedge", "1")] == pytest.approx(1.0, abs=1e-3)
 
 
-def test_prior_names_a_contribution(setup):
+def test_baseline_names_a_contribution(setup):
+    """Baseline Methods must be contribution Names; empty means every method."""
     work, cases = setup
-    with pytest.raises(DriverError, match="prior method"):
-        run_fit_case(work, cases, "pbad", prior="methods", prior_methods="nope")
-    with pytest.raises(DriverError, match="Prior Methods"):
-        run_fit_case(work, cases, "pnone", prior="methods", prior_methods="")
+    with pytest.raises(DriverError, match="baseline method"):
+        run_fit_case(work, cases, "pbad", shrink="baseline", baseline_methods="nope")
+    every = run_fit_case(work, cases, "pall", regression="ridge", strength=1e4, basis="alpha", offsets=0,
+                         shrink="baseline", baseline_methods="")
+    assert weights(every, "CD") == pytest.approx(weights(run_fit_case(
+        work, cases, "pnamed", regression="ridge", strength=1e4, basis="alpha", offsets=0, **PRIOR), "CD"))
+
+
+@pytest.mark.parametrize("model", ["linear", "kriging"])
+def test_residual_keeps_the_methods(setup, model):
+    """Fit Inputs Residual: the methods at weight 1 plus a model of the rest from Mach and alpha alone; applying
+    reproduces the fit."""
+    work, cases = setup
+    name = "res_" + model
+    r = run_fit_case(work, cases, name, model=model, inputs="residual", basis="1;alpha;Mach;sin(alpha)")
+    if model == "linear":
+        w = weights(r, "CL")
+        assert w[("wedge", "1")] == 1.0 and w[("cone", "1")] == 1.0
+        assert {k for k in w if k[0] is not None} == {("wedge", "1"), ("cone", "1")}
+    else:
+        assert r["coefficients"]["CL"]["state"]["trend"] == ["1"]
+        assert r["coefficients"]["CL"]["state"]["prior"] == ["wedge", "cone"]
+    e = r["coefficients"]["CL"]["errors"]
+    assert e["fit"]["rmse"] < e["sum_of_methods"]["rmse"]
+    assert set(af.needed_methods(r)) == {"wedge", "cone"}
+    fitted = {(q["Mach"], q["AoA"]): q["Fit"] for q in run_database.read_table(
+        os.path.join(work, name + ".ntvsp.fit_points.csv")) if q["Case"] == "A" and q["Coefficient"] == "CL"}
+    for q in apply_to_d(work, cases, name, name + "_applied_a", config="A"):
+        assert q["CL"] == pytest.approx(fitted[(q["Mach"], q["AoA"])], rel=1e-9, abs=1e-12)
+
+
+def test_physics_basis():
+    a = np.array([0.0, 30.0, -30.0])
+    assert af.basis("sin(alpha)", [2.0] * 3, a) == pytest.approx([0.0, 0.5, -0.5])
+    assert af.basis("sin(alpha)|sin(alpha)|", [2.0] * 3, a) == pytest.approx([0.0, 0.25, -0.25])
+    assert af.basis("1/sqrt(|Mach^2-1|)", [0.6, 1.0, 2.0], a) == pytest.approx([1.25, 1 / 0.3, 1 / np.sqrt(3.0)])
+
+
+def test_holdout_validates_a_fifth(setup):
+    """80/20 holdout: one split, the held-out fifth carries the validated values, the rest none."""
+    tr, te = af.folds(np.zeros(50), "holdout")[0]
+    assert len(te) == 10 and len(np.intersect1d(tr, te)) == 0 and len(tr) + len(te) == 50
+    work, cases = setup
+    r = run_fit_case(work, cases, "hold", validation="holdout")
+    rows = [q for q in run_database.read_table(os.path.join(work, "hold.ntvsp.fit_points.csv"))
+            if q["Coefficient"] == "CL"]
+    held = np.isfinite([q["Cross_Validated"] for q in rows])
+    assert 0.15 < held.mean() < 0.25
+    assert np.isfinite(r["coefficients"]["CL"]["errors"]["cross_validated"]["rmse"])
 
 
 def test_pre_run_database_gives_the_same_fit(setup):
@@ -381,8 +427,6 @@ def test_reference_only_needs_no_methods(setup):
             assert all(t.method is None for ts in fitted_terms(r).values() for t in ts)
         rows = apply_to_d(work, cases, name, name + "_applied", contributions=False)
         assert len(rows) == len(MACHS) * len(ALPHAS) and np.isfinite([q["CL"] for q in rows]).all()
-    with pytest.raises(DriverError, match=r"Reference \+ Methods"):
-        run_fit_case(work, cases, "ro_bad", model="kriging", inputs="reference", **PRIOR)
 
 
 def test_pysr_beats_the_sum(setup):

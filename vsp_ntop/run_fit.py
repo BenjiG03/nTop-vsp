@@ -16,7 +16,7 @@ from .flight import Flight
 from .reference import Reference
 from .run_database import COEFFICIENTS, contributions, evaluate, frame
 
-VALIDATIONS = ("configuration", "points")
+VALIDATIONS = ("configuration", "points", "holdout")
 
 
 def parse_cases(path):
@@ -129,22 +129,12 @@ def fit_coefficient(c, data, values, methods, settings, splits_mode, log):
     sub = {m: v[rows] for m, v in values.items()}
     y, group = data["reference"][rows, j], data["group"][rows]
     splits = af.folds(group, splits_mode)
-    used = [m for m in methods if np.any(sub[m][:, j])] if settings["inputs"] == "methods" else []
-    if settings["model"] == "linear":
-        X, terms, w0 = af.design(sub, j, d["Mach"], d["AoA"], used, settings["basis"],
-                                 settings["offsets"] or settings["inputs"] == "reference", settings["prior"])
-        if not terms:
-            log(f"{c}: no method gives {c}; not fitted")
-            return None
-        f = af.fit(X, y, terms, splits, settings["regression"], settings["strength"], settings["max_terms"],
-                   settings["positive"], w0 if settings["prior"] else None)
-    else:
-        missing = [m for m in settings["prior"] if m not in used]
-        if missing:
-            log(f"{c}: prior method {', '.join(missing)} gives no {c}; left out")
-        f = af.fit_surrogate(settings["model"], {"Mach": d["Mach"], "AoA": d["AoA"], "Beta": d["Beta"]},
-                             {m: sub[m][:, j] for m in used}, [m for m in settings["prior"] if m in used], y, splits,
-                             settings["pysr_complexity"], settings["pysr_iterations"])
+    cond = {"Mach": d["Mach"], "AoA": d["AoA"], "Beta": d["Beta"]}
+    f = af.fit_model(y, {m: sub[m][:, j] for m in methods}, af.aero_columns(settings["basis"], d["Mach"], d["AoA"]),
+                     af.aero_inputs(settings["model"], cond), splits, settings, log, c)
+    if f is None:
+        log(f"{c}: no method gives {c}; not fitted")
+        return None
     total = sum((sub[m][:, j] for m in methods), np.zeros(len(rows)))
     errors = {"fit": af.metrics(y, f.fitted), "cross_validated": af.metrics(y, f.cross_validated),
               "sum_of_methods": af.metrics(y, total)}
@@ -175,6 +165,54 @@ def _log_fit(c, f, errors, n, folds, log):
         f"{e['cross_validated']['rmse']:.4g}, sum of methods {e['sum_of_methods']['rmse']:.4g}")
 
 
+INPUT_NAMES = {"methods": "method contributions", "reference": "reference only",
+               "residual": "residual of the baseline methods"}
+
+
+def fit_settings(s, bases=af.BASIS):
+    """The model settings shared by Aero Fit and Cp Fit (``bases``: the basis names allowed)."""
+    basis = [b for b in s.text("basis", "1").split(";") if b.strip()]
+    if not basis:
+        raise DriverError("switch on at least one basis function")
+    bad = [b for b in basis if b not in bases]
+    if bad:
+        raise DriverError(f"basis {bad[0]}: expected some of {', '.join(bases)}")
+    out = {"basis": basis, "offsets": s.flag("offsets", 0), "regression": s.text("regression", "least_squares"),
+           "strength": s.real("strength", 0.0), "max_terms": s.integer("max_terms", 0),
+           "positive": s.flag("positive", 0), "validation": s.text("validation", "configuration"),
+           "shrink": s.text("shrink", "zero") == "baseline",
+           "baseline": [m.strip() for m in s.text("baseline_methods", "").split(";") if m.strip()],
+           "model": s.text("model", "linear"), "inputs": s.text("inputs", "methods"),
+           "pysr_complexity": s.integer("pysr_complexity", 20), "pysr_iterations": s.integer("pysr_iterations", 40)}
+    if out["model"] not in af.MODELS:
+        raise DriverError(f"model = {out['model']}: expected one of {', '.join(af.MODELS)}")
+    if out["inputs"] not in af.INPUTS:
+        raise DriverError(f"inputs = {out['inputs']}: expected one of {', '.join(af.INPUTS)}")
+    if s.text("shrink", "zero") not in ("zero", "baseline"):
+        raise DriverError(f"shrink = {s.text('shrink')}: expected zero or baseline")
+    if out["validation"] not in VALIDATIONS:
+        raise DriverError(f"validation = {out['validation']}: expected one of {', '.join(VALIDATIONS)}")
+    return out
+
+
+def describe_settings(settings, n_cases):
+    model = (f"linear, basis {', '.join(settings['basis'])}" + (" with offsets" if settings["offsets"] else "")
+             + f"; {settings['regression']}" + ("; nonnegative weights" if settings["positive"] else "")
+             if settings["model"] == "linear" else settings["model"]
+             + (f" (complexity {settings['pysr_complexity']}, {settings['pysr_iterations']} iterations)"
+                if settings["model"] == "pysr" else ""))
+    return (f"fit: {n_cases} configurations; {model}; inputs: {INPUT_NAMES[settings['inputs']]}"
+            + (" shrunk toward the baseline" if settings["shrink"] else "")
+            + (f"; baseline: {', '.join(settings['baseline'])}" if settings["baseline"] else ""))
+
+
+def check_baseline(settings, methods):
+    unknown = [m for m in settings["baseline"] if m not in methods]
+    if unknown:
+        raise DriverError(f"baseline method {unknown[0]} is not a contribution Name: expected some of "
+                          f"{', '.join(methods)}")
+
+
 def main(settings_path):
     s = Settings(settings_path)
     work, case = os.path.abspath(s.text("work_dir")), s.text("case")
@@ -186,38 +224,10 @@ def main(settings_path):
     names = [c["name"] for c in cases]
     if len(set(names)) != len(names):
         raise DriverError(f"case names must differ: {', '.join(names)}")
-    bases = [b for b in s.text("basis", "1").split(";") if b.strip()]
-    if not bases:
-        raise DriverError("switch on at least one basis function")
-    settings = {"basis": bases, "offsets": s.flag("offsets", 0), "regression": s.text("regression", "least_squares"),
-                "strength": s.real("strength", 0.0), "max_terms": s.integer("max_terms", 0),
-                "positive": s.flag("positive", 0), "validation": s.text("validation", "configuration"),
-                "prior": [m.strip() for m in s.text("prior_methods", "").split(";") if m.strip()]
-                if s.text("prior", "zero") == "methods" else [],
-                "model": s.text("model", "linear"), "inputs": s.text("inputs", "methods"),
-                "pysr_complexity": s.integer("pysr_complexity", 20), "pysr_iterations": s.integer("pysr_iterations", 40)}
-    if settings["model"] not in af.MODELS:
-        raise DriverError(f"model = {settings['model']}: expected one of {', '.join(af.MODELS)}")
-    if settings["inputs"] not in af.INPUTS:
-        raise DriverError(f"inputs = {settings['inputs']}: expected one of {', '.join(af.INPUTS)}")
-    if settings["prior"] and settings["inputs"] == "reference":
-        raise DriverError("Shrink Toward Prior Methods needs Fit Inputs Reference + Methods")
-    if settings["validation"] not in VALIDATIONS:
-        raise DriverError(f"validation = {settings['validation']}: expected one of {', '.join(VALIDATIONS)}")
-    if s.text("prior", "zero") == "methods" and not settings["prior"]:
-        raise DriverError("Shrink Toward is Prior Methods: name at least one in Prior Methods")
-    model = (f"linear, basis {', '.join(bases)}" + (" with offsets" if settings["offsets"] else "")
-             + f"; {settings['regression']}" + ("; nonnegative weights" if settings["positive"] else "")
-             if settings["model"] == "linear" else settings["model"]
-             + (f" (complexity {settings['pysr_complexity']}, {settings['pysr_iterations']} iterations)"
-                if settings["model"] == "pysr" else ""))
-    log(f"fit: {len(cases)} configurations; {model}; "
-        + ("reference only" if settings["inputs"] == "reference" else "reference and methods")
-        + (f"; prior: {', '.join(settings['prior'])}" if settings["prior"] else ""))
+    settings = fit_settings(s)
+    log(describe_settings(settings, len(cases)))
     data, values, methods, training = gather(cases, log)
-    unknown = [m for m in settings["prior"] if m not in methods]
-    if unknown:
-        raise DriverError(f"prior method {unknown[0]} is not a contribution Name: expected some of {', '.join(methods)}")
+    check_baseline(settings, methods)
     wanted = [c.strip() for c in s.text("coefficients", "").split(";") if c.strip()]
     bad = [c for c in wanted if c not in COEFFICIENTS]
     if bad:

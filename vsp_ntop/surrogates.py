@@ -1,9 +1,8 @@
-"""Aero Fit's nonlinear models, one per coefficient: classical kriging and PySR symbolic regression.
+"""Aero Fit's and Cp Fit's nonlinear models over named inputs (name -> array): classical kriging and PySR.
 
-Both fit the reference minus the sum of any prior methods. Kriging: Gaussian correlation over Mach, alpha and beta
-(those that vary, scaled to the training range), a nugget for scatter between configurations, a trend of a constant
-and (with methods) each remaining method's coefficient, every hyperparameter by maximum likelihood. PySR: an equation
-over physics-shaped features of Mach and alpha (and the methods' coefficients), operators + - * /.
+Kriging: Gaussian correlation over the inputs that vary (scaled to the training range), a nugget for scatter, a trend
+of a constant and the given trend terms, every hyperparameter by maximum likelihood. PySR: an equation of the inputs
+and the methods (called m1, m2, ...), operators + - * /.
 """
 from __future__ import annotations
 
@@ -17,15 +16,13 @@ from scipy.optimize import minimize
 
 from .common import DriverError
 
-CONDITIONS = ("Mach", "AoA", "Beta")
 LOG_THETA = (-3.0, 3.0)  # correlation 1 / length^2 on unit-scaled inputs
 LOG_NUGGET = (-10.0, 0.0)  # relative to the process variance
-PG_FLOOR = 0.3  # 1 / sqrt(|M^2 - 1|) is held at 1 / 0.3 near Mach 1
-FEATURES = ("Mach", "alpha", "sin_alpha", "crossflow", "pg", "sideslip")
+CHUNK = 4096  # prediction rows at a time
 
 
-def _active(cond):
-    return [k for k in CONDITIONS if np.ptp(cond[k]) > 0]
+def _active(inputs):
+    return [k for k, v in inputs.items() if np.ptp(v) > 0]
 
 
 # --- kriging
@@ -51,7 +48,7 @@ def _likelihood(p, x, F, y):
 
 
 def kriging_fit(cond, trend, y):
-    """``cond``: Mach, AoA, Beta arrays; ``trend``: name -> array (the constant is added). Returns the model state."""
+    """``cond``: the inputs (name -> array); ``trend``: name -> array (the constant is added). Returns the state."""
     names = _active(cond)
     lo = np.array([cond[k].min() for k in names])
     span = np.array([np.ptp(cond[k]) for k in names])
@@ -80,11 +77,15 @@ def kriging_fit(cond, trend, y):
 
 def kriging_predict(state, cond, trend):
     names = state["inputs"]
-    n = len(cond["Mach"])
+    n = len(next(iter(trend.values()))) if trend else len(next(iter(cond.values())))
     x = (np.column_stack([cond[k] for k in names]) - state["lo"]) / state["span"] if names else np.zeros((n, 0))
     F = np.column_stack([np.ones(n)] + [trend[m] for m in state["trend"][1:]])
     xt = np.asarray(state["x"], float).reshape(-1, len(names))
-    return F @ np.asarray(state["weights"]) + _corr(x, xt, np.asarray(state["theta"])) @ np.asarray(state["gamma"])
+    theta, gamma = np.asarray(state["theta"]), np.asarray(state["gamma"])
+    out = F @ np.asarray(state["weights"])
+    for i in range(0, n, CHUNK):  # the correlation block of a chunk: CHUNK x training points
+        out[i:i + CHUNK] += _corr(x[i:i + CHUNK], xt, theta) @ gamma
+    return out
 
 
 def describe_kriging(state):
@@ -95,23 +96,12 @@ def describe_kriging(state):
 
 # --- PySR
 
-def features(cond):
-    """PySR's physics-shaped inputs (alpha, sideslip in radians)."""
-    a = np.radians(cond["AoA"])
-    s = np.sin(a)
-    return {"Mach": cond["Mach"], "alpha": a, "sin_alpha": s, "crossflow": s * np.abs(s),
-            "pg": 1.0 / np.maximum(np.sqrt(np.abs(cond["Mach"] ** 2 - 1.0)), PG_FLOOR),
-            "sideslip": np.radians(cond["Beta"])}
-
-
 def _inputs(cond, methods, names):
-    f = features(cond)
-    f.update({f"m{i + 1}": methods[m] for i, m in enumerate(names)})
-    return f
+    return {**cond, **{f"m{i + 1}": methods[m] for i, m in enumerate(names)}}
 
 
 def pysr_fit(cond, methods, y, complexity, iterations, seed=0):
-    """An equation for ``y`` over the features that vary and ``methods`` (name -> array, called m1, m2, ...)."""
+    """An equation for ``y`` over the inputs that vary and ``methods`` (name -> array, called m1, m2, ...)."""
     try:
         from pysr import PySRRegressor
     except ImportError:
@@ -138,8 +128,8 @@ def pysr_predict(state, cond, methods):
     syms = {v: sympy.Symbol(v) for v in state["variables"]}
     f = sympy.lambdify(list(syms.values()), sympy.sympify(state["equation"], locals=syms), "numpy")
     named = {k: methods[m] for k, m in state["methods"].items()}
-    cols = {**features(cond), **named}
-    n = len(cond["Mach"])
+    cols = {**cond, **named}
+    n = len(next(iter(cols.values())))
     with np.errstate(all="ignore"):
         v = np.broadcast_to(np.asarray(f(*(cols[k] for k in state["variables"])), float), (n,))
     return state["offset"] + state["scale"] * v

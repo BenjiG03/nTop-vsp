@@ -10,7 +10,7 @@ chord and moment point):
 
 **Aero Database (VSP)** sums any mix of them, each over its own Mach range, into a six-degree-of-freedom database.
 **Aero Fit (VSP)** models reference tables (CFD, test data) from the methods by linear regression, PySR or kriging
-and returns a recipe for new configurations.
+and returns a recipe for new configurations; **Cp Fit (VSP)** does the same on per-face surface Cp and integrates.
 **Center of Pressure (VSP)** and **Polar Plot (VSP)** read it. Because the geometry stays parametric in nTop, its
 inputs can be database variables too: `examples/x59_doe.py` runs a design of experiments over an X-59-style wing.
 
@@ -95,6 +95,9 @@ Command blocks.
 | Aero Fit Case (VSP) | text | one configuration: reference, methods (flight condition + contributions, or a database) |
 | Aero Fit (VSP) | recipe path | a model of the references (linear, PySR, kriging); metrics and charts |
 | Apply Aero Fit (VSP) | results path | a recipe on one configuration's methods |
+| Cp Fit Case (VSP) | text | one configuration: reference surface Cp, methods with exported pressures |
+| Cp Fit (VSP) | recipe path | a model of the reference Cp per face; Cp and integrated-load metrics |
+| Apply Cp Fit (VSP) | results path | a Cp recipe on one configuration's exported pressures, integrated |
 | Aero Database (VSP) | results path | sums contributions at every condition; design variables; DOE file |
 | Aero Database Coefficient / Table (VSP) | list of reals / table | one column, or the whole database |
 | Center of Pressure (VSP) | list of points | centres of pressure, or each alpha sweep's aerodynamic centre |
@@ -228,7 +231,8 @@ skip the per-run Python and numba start-up (about 1 to 2 s).
 **Export Pressures** (Off by default) on VSPAERO Analysis and the Modified Newtonian, Tangent Wedge and
 Shock-Expansion on Mesh blocks writes one point map per flight condition case:
 `<Case Name>.ntvsp.pressure.<Case>.csv` (p_inf + q Cp, Pa) and, for VSPAERO's thin surfaces,
-`.pressure_jump.<Case>.csv` (q ΔCp). Read them with **Surface Pressure (VSP)** or **Surface Pressure Jump (VSP)**,
+`.pressure_jump.<Case>.csv` (q ΔCp), plus `.pressure_faces.csv` (the faces: centroid, outward vector area,
+component; VSPAERO: Centroids only) for Cp Fit. Read them with **Surface Pressure (VSP)** or **Surface Pressure Jump (VSP)**,
 which adds a required **Reference Pressure**. Case numbers are the Case column of
 `<Flight Condition>.ntvsp.flight.csv`. Modified Newtonian's pressure is the field of **Modified Newtonian Pressure
 (VSP)**; Body Lift exports none.
@@ -269,15 +273,16 @@ Which mix of methods matches the reference data? Each fitted coefficient C (CL, 
 body-axis signs) gets one **Model**:
 
 - **Linear Regression**: C = Σ w · basis(Mach, α) · C_method, basis ∈ {1, α (deg), α², Mach, Mach², √(Mach²−1)
-  (0 subsonic)}, over the switched-on basis functions and every method that gives C. **Offset Terms** add the basis
+  (0 subsonic), sin α, sin α·|sin α|, 1/√|Mach²−1| (held at 1/0.3 near Mach 1)}, over the switched-on basis functions and every method that gives C. **Offset Terms** add the basis
   alone. Weights need not sum to 1.
 - **PySR** (`pip install pysr`; Julia installs on first use): an equation (+ − × ÷, **PySR Max Complexity**) of Mach,
   α (rad), sin α, sin α·|sin α| (crossflow), 1/√|Mach²−1| (held at 1/0.3 near Mach 1) and the methods' C.
 - **Kriging**: a trend (constant + w · C_method) plus a Gaussian process over Mach, α and β (those that vary;
   Gaussian correlation, a nugget for scatter between configurations), hyperparameters by maximum likelihood.
 
-**Fit Inputs** Reference Only leaves the methods out (Linear: offset terms only), the baseline the methods should
-beat.
+**Fit Inputs**: **Method Contributions** (the methods enter the model); **Reference Only** (Mach, α, β alone;
+Linear: offset terms), the baseline the methods should beat; **Residual** (the reference minus the **Baseline
+Methods**' sum, modelled from Mach, α, β alone; the methods stay at weight 1). Baseline Methods empty: every method.
 
 1. **Reference Aero Table (VSP)**: one configuration's table on a structured grid, with **Aliases**
    (`CL = Lift_Coefficient`, `AoA = alpha_rad * 57.29578`) and its own reference and moment point. CA and CN become CL
@@ -286,15 +291,26 @@ beat.
    Aero Database. The contribution **Name** identifies a method across configurations (absent: zero).
 3. **Aero Fit (VSP)**: the reference is interpolated (multilinear) to each flight condition inside its grid and moved
    to the flight condition's reference. Regression: Least Squares, Ridge, Lasso or Forward Stepwise (fewest terms
-   within 1% of the best cross-validated error); **Max Terms**, **Nonnegative Weights**; **Shrink Toward** Prior
-   Methods starts the named methods at weight 1 and fits deviations from their sum (PySR and Kriging: the reference
-   minus their sum); cross-validation refits the model per fold and leaves one configuration out (or 5 folds of
-   points). Writes `<case>.ntvsp.recipe.json` (the output, with each coefficient's model), `.fit_terms.csv` (linear
+   within 1% of the best cross-validated error); **Max Terms**, **Nonnegative Weights**; **Shrink Toward** Baseline
+   Methods (Method Contributions) starts them at weight 1 and fits deviations from their sum (PySR and Kriging: the
+   reference minus their sum); validation refits the model per fold: leave one configuration out, 5 folds of points,
+   or an 80/20 holdout (metrics on the held-out fifth). Writes `<case>.ntvsp.recipe.json` (the output, with each coefficient's model), `.fit_terms.csv` (linear
    terms), `.fit_metrics.csv` (fit, cross-validated, sum of methods, each method alone), `.fit_points.csv` and
    `<case>_charts/` (summary, parity, curves against α; linear: term sizes, selection path). The log prints PySR's
    equation and kriging's trend and correlation lengths.
 4. **Apply Aero Fit (VSP)**: the recipe on a configuration's methods (same Names); unfitted coefficients are the plain
    sum. Writes a coefficient table for Coefficients Contribution. Conditions outside the training range are logged.
+
+5. **Cp Fit (VSP)** corrects surface pressure instead of coefficients. **Cp Fit Case (VSP)**: a reference table of
+   surface Cp (one row per point per condition: Mach, AoA, Beta, x, y, z, Cp; **Aliases**, **Length Unit**) and
+   contributions of mesh analyses run with Export Pressures on. The first method's faces carry the fit: the reference
+   and the other methods map to them by nearest centroid (faces over 2% of the length from any reference point are
+   left out of the fit). Per face: δ (inclination to the flow), Mach, φ (around the body axis), x/L along its
+   component, M sin α. Same Model, Fit Inputs, regression and validation; Linear bases {1, sin δ, sin²δ, Mach,
+   1/√|Mach²−1|, cos φ, x/L, M sin α}. **Max Points** faces are sampled, area-weighted. Leaving configurations out
+   also validates the integrated loads. Writes `.cp_recipe.json`, `.cp_fit_metrics.csv` (Cp and CA…Cn),
+   `.cp_fit_loads.csv`, `.cp_fit_points.csv`. **Apply Cp Fit (VSP)** evaluates it on a configuration's exported
+   pressures and integrates (optionally exporting the corrected pressures).
 
 Moment weights hold for moments about comparable points. Study: `validation/aero_fit/REPORT.md`, example notebook
 `examples/Aero Fit.ntop`.
@@ -325,11 +341,11 @@ the **Freestream** (positive is drag). The driver divides by q Sref; the moment 
 .venv/Scripts/python -m pytest
 ```
 
-`test_aero_fit.py` (about a minute, no nTop) recovers a known recipe from synthetic methods and checks kriging and
-PySR against it. The E2E tests (about 2 minutes) run
+`test_aero_fit.py` (about a minute, no nTop) recovers a known recipe from synthetic methods and checks kriging,
+PySR, residual fits and the holdout against it; `test_cp_fit.py` recovers a Cp mix on spheroids. The E2E tests (about 2 minutes) run
 `tests/e2e.ntop` with ntopcl: a sphere, a plate, a 15° cone and a diamond wing at Mach 3 and 8, checking the
 Newtonian, on-mesh, tangent and shock-expansion blocks, the database, the pressure export, both readers, Aero Fit
-(stepwise, kriging) on the plate and Base Drag against
+(stepwise, kriging) on the plate, Cp Fit on the sphere's exported pressures and Base Drag against
 closed-form answers. They need a signed-in nTop and only this repo. ntopcl runs at low priority on half the cores and is stopped
 above 8 GB (`NTOPCL_MAX_THREADS`, `NTOPCL_MEMORY_CAP_GB`). ntopcl may not exit after Run Command blocks; the runners
 stop it once the output is written.

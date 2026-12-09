@@ -19,6 +19,11 @@ def wind_axes(alpha_deg, beta_deg):
     return np.array([ca * cb, -sb, sa * cb]), np.array([-sa, 0.0, ca]), np.array([ca * sb, cb, sa * sb])
 
 
+def compressibility(mach, floor=0.3):
+    """1 / sqrt(|M^2 - 1|), the linearized-flow factor either side of Mach 1, held at 1 / ``floor`` near it."""
+    return 1.0 / np.maximum(np.sqrt(np.abs(np.asarray(mach, float) ** 2 - 1.0)), floor)
+
+
 def ls_slope(x, y):
     """Least-squares slope of y on x, or None with fewer than 2 distinct x."""
     x, y = np.asarray(x, float), np.asarray(y, float)

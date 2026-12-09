@@ -171,10 +171,20 @@ def model_faces(model, components, vsp_dir, base):
     write_stl(base + ".ntvsp.mesh.stl", tri / MM)
     c, s, kept = faces(base + ".ntvsp.mesh.stl")
     np.savetxt(base + ".ntvsp.mesh_parts.csv", part[kept], fmt="%d")
+    with open(base + ".ntvsp.mesh_part_names.txt", "w", encoding="utf-8") as f:
+        f.write("".join(n + "\n" for n in names))
     write_point_map(base + ".ntvsp.mesh_faces.csv", c, np.linalg.norm(s, axis=1))
     log(f"{len(c)} faces of {', '.join(names)}, the exposed surface ({components}) of {os.path.basename(model)}")
     log.close()
     return len(c)
+
+
+def read_part_names(base):
+    path = base + ".ntvsp.mesh_part_names.txt"
+    if not os.path.isfile(path):
+        raise DriverError(f"{path} not found; rerun the block (its faces predate component names)")
+    with open(path, encoding="utf-8") as f:
+        return [l.strip() for l in f if l.strip()]
 
 
 def cp_max_stagnation(mach, gamma=1.4):
@@ -353,7 +363,7 @@ def main(settings_path):
     if mode != "user" and os.path.isfile(stale):  # left by an earlier User Defined run of this case
         os.remove(stale)
     components = s.text("components")
-    centroids, vector_areas, normals, cp_max_field, _ = model_mesh(s, base, mode == "user", log)
+    centroids, vector_areas, normals, cp_max_field, parts = model_mesh(s, base, mode == "user", log)
     closure = np.linalg.norm(vector_areas.sum(axis=0)) / np.linalg.norm(vector_areas, axis=1).sum()
     law = ("Modified Newtonian" if method == "newtonian" else
            f"tangent {impact} + {'Prandtl-Meyer' if expansion == 'prandtl_meyer' else 'Newtonian shadow'}"
@@ -369,6 +379,8 @@ def main(settings_path):
                        expansion=expansion, separated=separated, impact=impact)
     if export:
         R = np.column_stack(axes)
+        names = read_part_names(base)
+        pressure.write_faces(base, centroids, vector_areas, [names[p] for p in parts])
         cases = pressure.cases_at(fl, conds)
         for (m, a, b), at in cases.groupby(["Mach", "AoA", "Beta"]):
             cp = face_cp(normals @ R, cp_max_field, {"Mach": m, "AoA": a, "Beta": b}, mode, method=method,

@@ -11,12 +11,14 @@ from scipy.optimize import lsq_linear, nnls
 
 from . import surrogates as sg
 from .common import DriverError
+from .geometry import compressibility
 
 COEFFICIENTS = ("CL", "CD", "CY", "Cl", "Cm", "Cn")
-BASIS = ("1", "alpha", "alpha^2", "Mach", "Mach^2", "sqrt(Mach^2-1)")  # alpha in degrees
+BASIS = ("1", "alpha", "alpha^2", "Mach", "Mach^2", "sqrt(Mach^2-1)", "sin(alpha)", "sin(alpha)|sin(alpha)|",
+         "1/sqrt(|Mach^2-1|)")  # alpha in degrees
 REGRESSIONS = ("least_squares", "ridge", "lasso", "stepwise")
 MODELS = ("linear", "pysr", "kriging")
-INPUTS = ("methods", "reference")  # fit the reference with the methods, or the reference alone
+INPUTS = ("methods", "reference", "residual")  # methods as inputs; the reference alone; reference minus the baseline
 STRENGTHS = np.logspace(-6, 1, 36)  # relative regularization strengths searched by cross-validation
 PARSIMONY = 0.01  # stepwise keeps the fewest terms within 1% of the best cross-validated error
 FORMAT = "ntvsp-aero-fit"
@@ -36,6 +38,13 @@ def basis(name, mach, alpha):
         return mach**2
     if name == "sqrt(Mach^2-1)":
         return np.sqrt(np.maximum(mach**2 - 1.0, 0.0))  # 0 subsonic
+    if name == "sin(alpha)":
+        return np.sin(np.radians(alpha))
+    if name == "sin(alpha)|sin(alpha)|":
+        s = np.sin(np.radians(alpha))
+        return s * np.abs(s)
+    if name == "1/sqrt(|Mach^2-1|)":
+        return compressibility(mach)
     raise DriverError(f"unknown basis function {name}: expected one of {', '.join(BASIS)}")
 
 
@@ -52,42 +61,59 @@ class Term:
         return self.method + (f" x {b}" if b else "")
 
 
-def design(values, j, mach, alpha, methods, bases, offsets, prior=()):
-    """Columns basis x method coefficient ``j`` (methods with nonzero values only), then offsets: (X, terms, w0).
-    ``prior``: methods whose constant term starts at weight 1 (w0; the term is added if basis 1 is off)."""
+def design(values, columns, methods, bases, offsets, prior=()):
+    """Columns basis x method value (methods with nonzero values only), then offsets: (X, terms, w0). ``values``:
+    method -> array; ``columns``: basis name -> array. ``prior``: methods whose constant term starts at weight 1 (w0;
+    the term is added if basis 1 is off)."""
+    n = len(next(iter(columns.values())))
     cols, terms, w0 = [], [], []
     for m in methods:
-        v = values[m][:, j]
+        v = values[m]
         if not np.any(v):
             continue
         for b in bases + (["1"] if m in prior and "1" not in bases else []):
-            cols.append(basis(b, mach, alpha) * v)
+            cols.append((columns[b] if b in columns else np.ones(n)) * v)
             terms.append(Term(m, b))
             w0.append(1.0 if m in prior and b == "1" else 0.0)
     if offsets:
         for b in bases:
-            cols.append(basis(b, mach, alpha))
+            cols.append(columns[b])
             terms.append(Term(None, b))
             w0.append(0.0)
     keep = [i for i, c in enumerate(cols) if np.any(c)]
-    X = np.column_stack([cols[i] for i in keep]) if keep else np.zeros((len(mach), 0))
+    X = np.column_stack([cols[i] for i in keep]) if keep else np.zeros((n, 0))
     return X, [terms[i] for i in keep], np.array([w0[i] for i in keep])
 
 
-def folds(groups, mode, k=5):
-    """(train, test) index pairs: one per group (leave one configuration out) or k shuffled folds."""
+def aero_columns(bases, mach, alpha):
+    """basis name -> basis(name, Mach, alpha) for ``bases`` and the constant."""
+    return {b: basis(b, mach, alpha) for b in set(bases) | {"1"}}
+
+
+def folds(groups, mode, k=5, holdout=0.2):
+    """(train, test) index pairs: one per group (leave one configuration out), k shuffled folds (points), or one
+    random split holding out a ``holdout`` share of the points (holdout); rows in no test set are not validated."""
     groups = np.asarray(groups)
     n = len(groups)
     labels = list(dict.fromkeys(groups.tolist()))
     if mode == "configuration" and len(labels) >= 2:
         return [(np.flatnonzero(groups != g), np.flatnonzero(groups == g)) for g in labels]
     order = np.random.default_rng(0).permutation(n)
+    if mode == "holdout" and n >= 2:
+        test = np.sort(order[:max(1, int(round(holdout * n)))])
+        return [(np.setdiff1d(order, test), test)]
     parts = np.array_split(order, min(k, n))
     return [(np.setdiff1d(order, p), np.sort(p)) for p in parts if len(p)]
 
 
 def metrics(y, p):
-    r = np.asarray(p) - np.asarray(y)
+    """RMS, R^2 and largest error of ``p`` against ``y`` where ``p`` is not NaN (a holdout's untested rows)."""
+    p, y = np.asarray(p, float), np.asarray(y, float)
+    keep = ~np.isnan(p)
+    if not keep.any():
+        return {"rmse": float("nan"), "max_error": float("nan"), "r2": float("nan")}
+    p, y = p[keep], y[keep]
+    r = p - y
     ss = np.sum((y - np.mean(y)) ** 2)
     return {"rmse": float(np.sqrt(np.mean(r**2))), "max_error": float(np.max(np.abs(r))),
             "r2": float(1.0 - np.sum(r**2) / ss) if ss > 0 else float("nan")}
@@ -145,8 +171,8 @@ def _bounded_lasso(XT, y, strength, lower):
 
 
 def _oof(X, y, splits, solve):
-    """Out-of-fold predictions."""
-    p = np.zeros_like(y)
+    """Out-of-fold predictions (NaN where no fold tests the row)."""
+    p = np.full_like(y, np.nan)
     for train, test in splits:
         p[test] = X[test] @ solve(X[train], y[train])
     return p
@@ -163,37 +189,86 @@ class Fit:
     state: dict | None = None  # kriging or PySR: the model
 
 
-def surrogate_predict(kind, state, cond, methods):
-    """Kriging or PySR: the prior methods' sum plus the model. ``cond``: Mach, AoA, Beta; ``methods``: name -> values."""
-    base = sum((methods[m] for m in state["prior"]), np.zeros(len(cond["Mach"])))
+def aero_inputs(kind, cond):
+    """A model's inputs from the conditions (Mach, AoA, Beta in degrees): kriging takes them as they are, PySR the
+    physics-shaped features (angles in radians)."""
+    if kind == "kriging":
+        return dict(cond)
+    a = np.radians(cond["AoA"])
+    s = np.sin(a)
+    return {"Mach": cond["Mach"], "alpha": a, "sin_alpha": s, "crossflow": s * np.abs(s),
+            "pg": compressibility(cond["Mach"]), "sideslip": np.radians(cond["Beta"])}
+
+
+def surrogate_predict(kind, state, inputs, values):
+    """Kriging or PySR: the baseline methods' sum plus the model. ``inputs``: the model's inputs (name -> array);
+    ``values``: method name -> values."""
+    n = len(next(iter(inputs.values())))
+    base = sum((values[m] for m in state["prior"]), np.zeros(n))
     model = sg.kriging_predict if kind == "kriging" else sg.pysr_predict
-    return base + model(state, cond, methods)
+    return base + model(state, inputs, values)
 
 
-def fit_surrogate(kind, cond, methods, prior, y, splits, complexity=20, iterations=40):
-    """Kriging or PySR on ``y`` minus the ``prior`` methods' sum. ``methods`` (name -> values of this coefficient) are
-    kriging trend terms (the prior ones excluded) or PySR inputs."""
-    base = sum((methods[m] for m in prior), np.zeros(len(y)))
+def fit_surrogate(kind, inputs, values, used, prior, y, splits, complexity=20, iterations=40):
+    """Kriging or PySR on ``y`` minus the ``prior`` methods' sum. ``used`` methods (of ``values``, name -> array) enter
+    the model: kriging trend terms (the prior ones excluded) or PySR inputs."""
+    base = sum((values[m] for m in prior), np.zeros(len(y)))
+    terms = [m for m in used if kind != "kriging" or m not in prior]
 
     def train(rows):
-        c = {k: v[rows] for k, v in cond.items()}
+        c = {k: v[rows] for k, v in inputs.items()}
+        u = {m: values[m][rows] for m in terms}
         if kind == "kriging":
-            state = sg.kriging_fit(c, {m: v[rows] for m, v in methods.items() if m not in prior}, y[rows] - base[rows])
+            state = sg.kriging_fit(c, u, y[rows] - base[rows])
         else:
-            state = sg.pysr_fit(c, {m: v[rows] for m, v in methods.items()}, y[rows] - base[rows], complexity,
-                                iterations)
+            state = sg.pysr_fit(c, u, y[rows] - base[rows], complexity, iterations)
         return {**state, "prior": list(prior)}
 
     def predict(state, rows):
-        return surrogate_predict(kind, state, {k: v[rows] for k, v in cond.items()},
-                                 {m: v[rows] for m, v in methods.items()})
+        return surrogate_predict(kind, state, {k: v[rows] for k, v in inputs.items()},
+                                 {m: v[rows] for m, v in values.items()})
 
     every = np.arange(len(y))
     state = train(every)
-    oof = np.zeros_like(y)
+    oof = np.full_like(y, np.nan)
     for tr, te in splits:
         oof[te] = predict(train(tr), te)
     return Fit([], predict(state, every), oof, {}, "", kind, state)
+
+
+def fit_model(y, values, columns, inputs, splits, settings, log=print, label=""):
+    """One target ``y`` by ``settings`` (model, inputs, shrink, baseline, basis, offsets, regression, strength,
+    max_terms, positive, pysr_complexity, pysr_iterations). ``values``: method -> array (the zero ones are left out);
+    ``columns``: basis name -> array (linear); ``inputs``: the surrogates' inputs (name -> array).
+    Fit Inputs: methods (they enter the model; Shrink Toward Baseline starts from the baseline's sum), reference (Mach,
+    alpha, ... alone), residual (y minus the baseline's sum, modelled without the methods). The baseline: the named
+    Baseline Methods, or every method."""
+    mode, kind = settings["inputs"], settings["model"]
+    methods = [m for m, v in values.items() if np.any(v)] if mode != "reference" else []
+    named = settings["baseline"]
+    missing = [m for m in named if m not in methods]
+    if missing and mode != "reference":
+        log(f"{label}: baseline method {', '.join(missing)} gives no {label}; left out")
+    baseline = [m for m in named if m in methods] if named else list(methods)
+    shrink = settings["shrink"] and mode == "methods"
+    if settings["shrink"] and mode != "methods":
+        log(f"{label}: note: Shrink Toward applies to Fit Inputs Method Contributions")
+    prior = baseline if shrink or mode == "residual" else []
+    if kind != "linear":
+        return fit_surrogate(kind, inputs, values, methods if mode == "methods" else [], prior, y, splits,
+                             settings["pysr_complexity"], settings["pysr_iterations"])
+    lin = (settings["regression"], settings["strength"], settings["max_terms"], settings["positive"])
+    if mode == "methods":
+        X, terms, w0 = design(values, columns, methods, settings["basis"], settings["offsets"], prior)
+        return fit(X, y, terms, splits, *lin, w0 if shrink else None) if terms else None
+    X, terms, _ = design({}, columns, [], settings["basis"], True)
+    if mode == "reference":
+        return fit(X, y, terms, splits, *lin)
+    base = sum((values[m] for m in baseline), np.zeros(len(y)))
+    f = fit(X, y - base, terms, splits, *lin)
+    f.terms += [Term(m, "1", 1.0) for m in baseline]
+    f.fitted, f.cross_validated = f.fitted + base, f.cross_validated + base
+    return f
 
 
 def describe(fit):
@@ -223,7 +298,7 @@ def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms
     note, path = "", {}
 
     def rms(p):
-        return float(np.sqrt(np.mean((p - yy) ** 2))) * ys
+        return float(np.sqrt(np.nanmean((p - yy) ** 2))) * ys
 
     if regression in ("ridge", "lasso"):
         grid = [strength] if strength > 0 else list(STRENGTHS)
@@ -243,7 +318,8 @@ def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms
         path = {"x": [r[0] for r in rows], "cv": [r[1] for r in rows], "train": [r[2] for r in rows],
                 "terms": [r[3] for r in rows], "chosen": chosen, "kind": "strength"}
     elif regression == "stepwise":
-        chosen_cols, rows, left = [], [(0, rms(np.zeros(n)), rms(np.zeros(n)), None)], list(range(k))
+        none = _oof(Xs[:, :0], yy, splits, lambda A, b: np.zeros(0))  # no terms: 0 on the tested rows
+        chosen_cols, rows, left = [], [(0, rms(none), rms(np.zeros(n)), None)], list(range(k))
         limit = min(max_terms or k, k)
         steps = [list(chosen_cols)]
         while left and len(chosen_cols) < limit:
@@ -263,7 +339,7 @@ def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms
         w = np.zeros(k)
         if cols:
             w[cols] = _lsq(Xs[:, cols], yy, sub(cols))
-        oof = _oof(Xs[:, cols], yy, splits, lambda A, b: _lsq(A, b, sub(cols))) if cols else np.zeros(n)
+        oof = _oof(Xs[:, cols], yy, splits, lambda A, b: _lsq(A, b, sub(cols))) if cols else none
         path = {"x": [r[0] for r in rows], "cv": [r[1] for r in rows], "train": [r[2] for r in rows],
                 "added": [r[3] for r in rows], "chosen": size, "kind": "terms"}
     else:
@@ -280,13 +356,14 @@ def fit(X, y, terms, splits, regression="least_squares", strength=0.0, max_terms
 
 # --- recipes
 
-def predict(terms, values, mach, alpha, j):
-    """sum of weight x basis x method value (column ``j``) over ``terms``."""
-    out = np.zeros(len(mach))
-    for t in terms:
-        b = basis(t.basis, mach, alpha)
-        out += t.weight * b * (1.0 if t.method is None else values[t.method][:, j])
-    return out
+def evaluate(kind, model, values, columns, inputs):
+    """A fitted model at new points. Linear (``model`` its terms): sum of weight x column(basis) x method value;
+    kriging or PySR (``model`` its state): see surrogate_predict. ``values``: method -> array."""
+    if kind != "linear":
+        return surrogate_predict(kind, model, inputs, values)
+    n = len(next(iter(columns.values())))
+    return sum((t.weight * columns[t.basis] * (1.0 if t.method is None else values[t.method]) for t in model),
+               np.zeros(n))
 
 
 def save_recipe(path, recipe):
@@ -323,7 +400,8 @@ def needed_methods(r):
     """Methods the recipe's fitted coefficients read."""
     out = set()
     for kind, m in r["models"].values():
-        out |= {t.method for t in m if t.method is not None} if kind == "linear" else             set(sg.needs(kind, m)) | set(m["prior"])
+        out |= ({t.method for t in m if t.method is not None} if kind == "linear"
+                else set(sg.needs(kind, m)) | set(m["prior"]))
     return sorted(out)
 
 
@@ -337,8 +415,6 @@ def apply(r, values, mach, alpha, beta):
             out[:, j] = sum((v[:, j] for v in values.values()), np.zeros(n))
             continue
         kind, m = r["models"][c]
-        if kind == "linear":
-            out[:, j] = predict(m, values, mach, alpha, j)
-        else:
-            out[:, j] = surrogate_predict(kind, m, cond, {k: v[:, j] for k, v in values.items()})
+        out[:, j] = evaluate(kind, m, {k: v[:, j] for k, v in values.items()},
+                             aero_columns(BASIS, cond["Mach"], cond["AoA"]), aero_inputs(kind, cond))
     return out

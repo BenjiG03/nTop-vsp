@@ -277,6 +277,11 @@ def surface_outputs(work, case, g: vspgeom.VSPGeom, s: Settings, header, data, l
         raise DriverError(f"surface pressures: {e}")
     log(f"surface pressures: {len(cases)} conditions, {n_tri} loops with the wakes (check against Tecplot output: "
         f"{err:.1e})")
+    if mode in ("centroids", "both") and thick.any():
+        c = corners[thick]
+        vec = 0.5 * np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+        vec *= np.sign((centroids[thick] * vec).sum()) or 1.0  # outward: sum c . S = 3 x volume > 0
+        pressure.write_faces(base, centroids[thick], vec, [f"part {g.parts[i]}" for (_, i), t in zip(tris, thick) if t])
     i_mach, i_aoa, i_beta = header.index("Mach"), header.index("AoA"), header.index("Beta")
     i_re = header.index("Re/1e6")
     kinds = {"pressure": np.flatnonzero(thick), "pressure_jump": np.flatnonzero(is_thin)}

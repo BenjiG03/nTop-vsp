@@ -9,7 +9,7 @@ import os
 import numpy as np
 import pytest
 
-from cases import BASE_AREA, BASE_CENTER_MM, CREF, FIT_WEIGHTS, MACHS, SREF
+from cases import BASE_AREA, BASE_CENTER_MM, CP_WEIGHTS, CREF, FIT_WEIGHTS, MACHS, SREF
 from conftest import WORK
 
 pytestmark = pytest.mark.e2e
@@ -88,6 +88,24 @@ def test_kriging_fit_and_apply(results):
     for r in _rows("fit_kriging_applied.ntvsp.coefficients.csv"):
         for c in ("CL", "CD"):
             assert r[c] == pytest.approx(points[(r["Mach"], r["AoA"], c)], rel=1e-9, abs=1e-12)
+
+
+def test_cp_fit_and_apply(results):
+    """Cp Fit on the sphere's exported Newtonian pressures against 0.9 x Newtonian + 0.03 (80/20 holdout): the weights
+    come back, and Apply Cp Fit's loads are 0.9 x the method's (a constant Cp adds no force on a closed surface)."""
+    recipe = json.load(open(os.path.join(WORK, "cp_fit.ntvsp.cp_recipe.json")))
+    assert recipe["settings"]["validation"] == "holdout"
+    w = {(t["method"], t["basis"]): t["weight"] for t in recipe["terms"]}
+    assert w[("Newtonian", "1")] == pytest.approx(CP_WEIGHTS[0], abs=0.01)
+    assert w[(None, "1")] == pytest.approx(CP_WEIGHTS[1], abs=0.005)
+    held = [r for r in _rows("cp_fit.ntvsp.cp_fit_points.csv") if np.isfinite(r["Cross_Validated"])]
+    assert 0.15 < len(held) / len(_rows("cp_fit.ntvsp.cp_fit_points.csv")) < 0.25
+    method = {(r["Mach"], r["AoA"]): r for r in results["mesh_sphere_export"]}
+    applied = _rows("cp_fit_applied.ntvsp.coefficients.csv")
+    assert len(applied) == len(method)
+    for r in applied:
+        assert r["CA"] == pytest.approx(CP_WEIGHTS[0] * method[(r["Mach"], r["AoA"])]["CA"], rel=0.01)
+    assert "cp_fit_applied.ntvsp.pressure.1.csv" in results["_files"]
 
 
 def test_base_drag(results):

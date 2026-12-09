@@ -19,6 +19,9 @@ DIAMOND_EXACT = ((3.0, 0.0), (8.0, 0.0), (8.0, 10.0))  # (Mach, alpha) below the
 ON_MODEL = {"sphere": (SPHERE_MODEL, 0, True), "plate": (MODEL, 1, False), "cone": (MODEL, 2, True),
             "diamond": (DIAMOND_MODEL, 0, False)}
 USER_CP_MAX = 1.5
+CP_TABLE = "sphere_cfd.csv"  # Cp Fit's reference: CP_WEIGHTS[0] x modified Newtonian + CP_WEIGHTS[1]
+CP_WEIGHTS = (0.9, 0.03)
+CP_ALIASES = ("Mach = M; AoA = alpha", "x = x_mm; y = y_mm; z = z_mm; Cp = cp")
 DEG = np.radians(1.0)
 
 # (case name, block kind, body, Stagnation Pressure index, extra choice inputs: name -> index)

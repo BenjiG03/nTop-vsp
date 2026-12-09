@@ -44,7 +44,7 @@ def model_faces(s: Settings, base, components, log):
     names = sorted({f"{x.name} ({x.kind})" for x in surfaces})
     log(f"{len(g.surf)} grid cells on {len(surfaces)} surfaces of {', '.join(names)}; {len(tri)} exposed faces, "
         f"wetted area {np.linalg.norm(vec, axis=1).sum():.6g} m^2 of the grids' {np.linalg.norm(g.area, axis=1).sum():.6g}")
-    return g, (cell, centroid, vec)
+    return g, (cell, centroid, vec), np.array([surfaces[k].name for k in surf])
 
 
 def main(settings_path):
@@ -71,7 +71,7 @@ def main(settings_path):
     if sub:
         raise DriverError(f"shock-expansion needs a supersonic freestream: the flight condition has Mach "
                           f"{', '.join(f'{m:g}' for m in sub)} in [Mach Min, Mach Max); set Mach Min above 1")
-    g, faces = model_faces(s, base, components, log)
+    g, faces, owner = model_faces(s, base, components, log)
     log(f"shock-expansion ({components}; leading edges {leading}, separated faces {separated}, shocks above "
         f"{threshold:g} degrees): {len(conds)} of {len(rows)} conditions in Mach [{lo:g}, {hi:g})")
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
@@ -85,7 +85,8 @@ def main(settings_path):
     for k, v in zip(HEADER[9:], (fl.ref[0], fl.ref[2], fl.ref[2], *fl.ref[3])):  # every moment over Sref cref
         out[k] = v
     if s.integer("export_pressure", 0):
-        cell, centroid, _ = faces
+        cell, centroid, vec = faces
+        pressure.write_faces(base, centroid, vec, owner)
         cases = pressure.cases_at(fl, conds)
         for (m, a, b), at in cases.groupby(["Mach", "AoA", "Beta"]):
             cp = se.march(se.trace(g, R @ wind_axes(a, b)[0], threshold), m, GAMMA, leading, separated, threshold)[0]

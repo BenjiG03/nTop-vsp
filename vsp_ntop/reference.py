@@ -20,7 +20,7 @@ TOL = 1e-6
 _ALIAS = re.compile(r"^\s*(\w+)\s*=\s*(.+?)\s*(?:([*/])\s*([-+0-9.eE]+))?\s*$")
 
 
-def parse_aliases(items):
+def parse_aliases(items, names=NAMES):
     """``Name = Column`` or ``Name = Column * factor`` (or ``/ factor``) items, also several per item separated by
     ``;`` or new lines -> {name: (column, factor)}."""
     out = {}
@@ -32,8 +32,8 @@ def parse_aliases(items):
             if not m:
                 raise DriverError(f"alias '{part.strip()}': write Name = Column, or Name = Column * factor")
             name, column, op, factor = m.groups()
-            if name not in NAMES:
-                raise DriverError(f"alias '{part.strip()}': {name} is not one of {', '.join(NAMES)} (case matters: CL "
+            if name not in names:
+                raise DriverError(f"alias '{part.strip()}': {name} is not one of {', '.join(names)} (case matters: CL "
                                   "lift, Cl rolling moment)")
             f = float(factor) if factor else 1.0
             out[name] = (column.strip(), 1.0 / f if op == "/" else f)

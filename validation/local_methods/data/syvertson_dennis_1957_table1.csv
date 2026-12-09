@@ -1,0 +1,24 @@
+# NACA TR 1328 (Syvertson and Dennis, 1957) Table I, fineness-5 tangent ogive with cylindrical afterbodies:
+# dCN/dalpha at zero incidence, per radian on base area. Columns are the report's first-order (generalized)
+# shock-expansion method, its second-order method (ten-step solution) and the measured value.
+mach,afterbody_diameters,first_order,second_order,measured
+3.00,0,3.22,2.35,2.47
+3.00,2,4.68,2.84,2.75
+3.00,4,6.13,3.06,2.95
+3.00,6,7.58,3.15,3.01
+3.00,10,10.48,3.20,3.06
+4.24,0,2.84,2.30,2.35
+4.24,2,3.98,2.80,2.76
+4.24,4,5.12,3.06,2.96
+4.24,6,6.25,3.19,3.01
+4.24,10,8.52,3.28,3.18
+5.05,0,2.63,2.27,2.18
+5.05,2,3.61,2.77,2.66
+5.05,4,4.58,3.04,2.98
+5.05,6,5.56,3.19,3.24
+5.05,10,7.51,3.32,3.29
+6.28,0,2.37,2.23,2.12
+6.28,2,3.16,2.70,2.57
+6.28,4,3.94,2.97,2.78
+6.28,6,4.73,3.13,3.01
+6.28,10,6.30,3.28,3.31

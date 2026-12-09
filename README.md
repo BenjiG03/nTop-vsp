@@ -38,7 +38,8 @@ pure nTop block graph; the on-mesh blocks sum faces with numba kernels (`mesh_ke
 - `vsp_ntop/`: the drivers (an installable package).
 - `tests/`: E2E tests on a prebuilt notebook (`e2e.ntop`).
 - `validation/`: wave drag Mach range, Newtonian, RASAero II rocket (`rasaero/REPORT.md`), noncircular body
-  (`noncircular/REPORT.md`), CAD export and lofted CAD studies.
+  (`noncircular/REPORT.md`), CAD export and lofted CAD studies, and Newtonian, tangent wedge, tangent cone and
+  shock-expansion against exact solutions and NACA TR 1328 (`local_methods/results/REPORT.md`).
 
 ## Setup
 

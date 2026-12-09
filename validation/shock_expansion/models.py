@@ -20,9 +20,10 @@ def wing(name, airfoil, tc, chord=1.0, span=4.0, n_span=24, n_w=97, sweep=0.0):
     return lines
 
 
-def body(name, stations, n_u, n_w=64):
-    """A body of revolution about x of straight segments through ``stations`` [(x, r)] (r = 0 first: a point), with
-    ``n_u`` points per segment and a flat base. Skinning angles are each segment's own slope."""
+def body(name, stations, n_u, n_w=64, angles=None):
+    """A body of revolution about x through ``stations`` [(x, r)] (r = 0 first: a point), with ``n_u`` points per
+    segment and a flat base. Skinning angles are each segment's own slope (straight segments), or ``angles`` (deg,
+    one per station) on both sides (a smooth profile)."""
     x, r = np.asarray(stations, float).T
     length = x[-1] - x[0]
     slope = np.degrees(np.arctan2(np.diff(r), np.diff(x)))
@@ -38,7 +39,7 @@ def body(name, stations, n_u, n_w=64):
         lines.append(f"    {{ string s = GetXSec( fs, {k} ); "
                      f'SetParmVal( GetXSecParm( s, "XLocPercent" ), {(x[k] - x[0]) / length} ); }}')
     for k in range(len(x)):
-        left, right = slope[max(k - 1, 0)], slope[min(k, len(slope) - 1)]
+        left, right = (slope[max(k - 1, 0)], slope[min(k, len(slope) - 1)]) if angles is None else (angles[k],) * 2
         sets = [f"    {{ string s = GetXSec( fs, {k} );"]
         if k > 0:
             sets.append(f'      SetParmVal( GetXSecParm( s, "Circle_Diameter" ), {2.0 * r[k]} );')

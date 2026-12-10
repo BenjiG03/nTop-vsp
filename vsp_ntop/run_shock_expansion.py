@@ -89,17 +89,17 @@ def main(settings_path):
         out[k] = v
     if s.integer("export_pressure", 0):
         cell, centroid, vec = faces
-        pressure.write_faces(base, centroid, vec, owner)
+        pressure.write_faces(base, centroid, vec, g.normal[cell], owner)  # the grid cell's normal, as traced
         cases = pressure.cases_at(fl, conds)
         for (m, a, b), at in cases.groupby(["Mach", "AoA", "Beta"]):
             cp = se.march(se.trace(g, R @ wind_axes(a, b)[0], threshold), m, GAMMA, leading, separated, threshold,
                            tip_start)[0]
             for row in at.itertuples():
-                pressure.write(base, row.Case, centroid, row.Pressure + row.Dynamic_Pressure * cp[cell])
-        log(f"pressures (Pa) at the {len(cell)} exposed face centroids of flight condition cases "
-            f"{', '.join(str(int(n)) for n in sorted(cases['Case']))}: {case}.ntvsp.pressure.<Case>.csv")
+                pressure.write(base, row.Case, centroid, cp[cell])
+        log(f"Cp at the {len(cell)} exposed face centroids of flight condition cases "
+            f"{', '.join(str(int(n)) for n in sorted(cases['Case']))}: {case}.ntvsp.cp.<Case>.csv")
     elif removed:
-        log(f"removed {removed} pressure files of an earlier run (Export Pressures is off)")
+        log(f"removed {removed} Cp files of an earlier run (Export Pressures is off)")
     write_table(base + ".ntvsp.coefficients.csv", out)
     log("done")
     log.close()

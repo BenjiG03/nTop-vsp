@@ -106,17 +106,17 @@ def test_bayes_fit_and_known_points(results):
 
 
 def test_cp_max_calibration_feeds_newtonian(results):
-    """Cp Max Calibration on the sphere's windward faces; Apply's field, evaluated by nTop at the faces of a User
-    Defined Newtonian run, is C0 + C1 u, u = (x - X_Min) / Length."""
-    f = _rows("cp_max_applied.ntvsp.cp_max_field.csv")[0]
+    """Cp Max Calibration on the sphere's windward faces; Apply's factor, evaluated by nTop at the faces of a Newtonian
+    run, is C0 + C1 u, u = (x - X_Min) / Length."""
+    f = _rows("cp_max_applied.ntvsp.cp_max_factor.csv")[0]
     extent = dict(SPHERE_EXTENT)
     assert [f["X_Min"], f["Length"]] == pytest.approx([extent["Model.X_Min"], extent["Model.Length"]])
-    assert 1.0 < f["C0"] < 2.0  # 0.9 x the stagnation Cp_max, plus the constant offset spread over sin^2 delta
-    v = np.loadtxt(os.path.join(WORK, "mesh_sphere_cp_max.ntvsp.mesh_cp_max.csv"), delimiter=",")
+    assert 0.8 < f["C0"] < 1.3  # 0.9, plus the constant offset spread over Cp_max sin^2 delta
+    v = np.loadtxt(os.path.join(WORK, "mesh_sphere_cp_max.ntvsp.mesh_cp_max_factor.csv"), delimiter=",")
     u = (v[:, 0] / 1000.0 - f["X_Min"]) / f["Length"]
     np.testing.assert_allclose(v[:, 3], f["C0"] + f["C1"] * u + f["C2"] * u * u, rtol=1e-6, atol=1e-9)
     assert os.path.isfile(os.path.join(WORK, "mesh_sphere_cp_max.ntvsp.coefficients.csv"))
-    assert "Cp_max_fields.png" in os.listdir(os.path.join(WORK, "cp_max_charts"))
+    assert "Cp_max_factors.png" in os.listdir(os.path.join(WORK, "cp_max_charts"))
 
 
 def test_cp_fit_and_apply(results):
@@ -134,7 +134,7 @@ def test_cp_fit_and_apply(results):
     assert len(applied) == len(method)
     for r in applied:
         assert r["CA"] == pytest.approx(CP_WEIGHTS[0] * method[(r["Mach"], r["AoA"])]["CA"], rel=0.01)
-    assert "cp_fit_applied.ntvsp.pressure.1.csv" in results["_files"]
+    assert "cp_fit_applied.ntvsp.cp.1.csv" in results["_files"]
 
 
 def test_base_drag(results):
@@ -161,3 +161,13 @@ def test_external_force(results):
         ca = inlet_tool(r["Mach"], r["AoA"], qq, p["capture_area_m2"], p["design_mach"]) / (qq * SREF)
         assert r["CA"] == pytest.approx(ca, rel=1e-9, abs=1e-15)
         assert r["Cm"] == pytest.approx(INLET_POINT_MM[2] * 1e-3 * ca / CREF, rel=1e-9, abs=1e-15)
+
+
+def test_cp_max_calibration_on_loads(results):
+    """Fit To Forces and Moments on the sphere's CD table (0.9 x Newtonian): the constant factor comes back."""
+    from cases import SPHERE_LOADS
+    r = json.load(open(os.path.join(WORK, "cp_max_loads.ntvsp.cp_max_recipe.json")))
+    assert r["fit_to"] == "loads" and list(r["errors"]) == ["CD"]
+    f = _rows("cp_max_loads.ntvsp.cp_max_fields.csv")[0]
+    assert f["C0"] == pytest.approx(SPHERE_LOADS[1], abs=0.01)  # the model's faces against the exact sphere
+    assert f["C1"] == 0.0 and f["C2"] == 0.0

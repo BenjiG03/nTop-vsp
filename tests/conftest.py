@@ -18,8 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from cases import *  # noqa: E402,F401,F403
-from analytic import plate_reference, sphere_cp_reference  # noqa: E402
-from cases import (ALPHAS, CASES, CP_TABLE, CP_WEIGHTS, DIAMOND_MODEL, FAKE_JUMP, FIT_GRID, FIT_TABLE, FIT_WEIGHTS, INLET_TOOL,  # noqa: E402
+from analytic import plate_reference, sphere_cp_reference, sphere_loads_reference  # noqa: E402
+from cases import (ALPHAS, CASES, CP_TABLE, CP_WEIGHTS, SPHERE_LOADS, DIAMOND_MODEL, FAKE_JUMP, FIT_GRID, FIT_TABLE, FIT_WEIGHTS, INLET_TOOL,  # noqa: E402
                    MACHS, MODEL, PLATE, SPHERE_MODEL, SPHERE_R, SREF, model_script)
 from vsp_ntop.ntopcl import NTOPCL, run_notebook  # noqa: E402
 
@@ -57,11 +57,12 @@ def results():
     if not os.path.isfile(NTOPCL):
         pytest.skip(f"ntopcl not found at {NTOPCL}")
     _clean()
-    with open(os.path.join(WORK, "fake.ntvsp.pressure_jump.1.csv"), "w") as f:
+    with open(os.path.join(WORK, "fake.ntvsp.cp_jump.1.csv"), "w") as f:
         f.writelines(",".join(repr(v) for v in row) + "\n" for row in FAKE_JUMP)
     plate_reference(os.path.join(WORK, FIT_TABLE), FIT_WEIGHTS, FIT_GRID, PLATE[0] * PLATE[1] / SREF,
                     PLATE[1] * PLATE[2] / SREF)
     sphere_cp_reference(os.path.join(WORK, CP_TABLE), CP_WEIGHTS, SPHERE_R, MACHS, ALPHAS)
+    sphere_loads_reference(os.path.join(WORK, SPHERE_LOADS[0]), SPHERE_LOADS[1], SPHERE_R, SREF, MACHS, ALPHAS)
     shutil.copy(os.path.join(ROOT, "examples", "external_force_template.py"), os.path.join(WORK, INLET_TOOL))
     script = os.path.join(WORK, "models.vspscript")
     with open(script, "w") as f:

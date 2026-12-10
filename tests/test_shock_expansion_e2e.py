@@ -34,19 +34,18 @@ def test_diamond_wing_coefficients(table):
 
 
 def test_diamond_wing_pressures(results):
-    """Export Pressures: the exposed face centroids off the caps carry p_inf + q Cp of their facet."""
+    """Export Pressures: the exposed face centroids off the caps carry the Cp of their facet."""
     from conftest import WORK
     for case, row in _flight_rows().items():
         if (row["Mach"], row["AoA"]) not in DIAMOND_EXACT:
             continue
-        name = f"se_diamond.ntvsp.pressure.{case}.csv"
+        name = f"se_diamond.ntvsp.cp.{case}.csv"
         assert name in results["_files"], name
         p = np.array(_point_map(f"{WORK}/{name}"))
         side = (p[:, 1] > 1e-6) & (p[:, 1] < SPAN - 1e-6)
         assert side.sum() > 100
         want = np.array([diamond_cp(row["Mach"], row["AoA"], z > 0.0, x < 0.5 * CHORD) for x, _, z, _ in p[side]])
-        q = row["Dynamic_Pressure"]
-        np.testing.assert_allclose((p[side, 3] - row["Pressure"]) / q, want, atol=1e-5, err_msg=f"case {case}")
+        np.testing.assert_allclose(p[side, 3], want, atol=1e-5, err_msg=f"case {case}")
 
 
 @pytest.mark.parametrize("table", ["se_cone"], indirect=True)

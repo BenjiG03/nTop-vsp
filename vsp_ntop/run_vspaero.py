@@ -240,8 +240,8 @@ PRESSURE_POINTS = ("off", "centroids", "nodes", "both")
 
 def surface_outputs(work, case, g: vspgeom.VSPGeom, s: Settings, header, data, log, flight=None):
     """The panels' points and areas (``<case>.ntvsp.faces.{1,4}.csv``, thick components only) for the viscous
-    correction, and, with ``export_pressure`` (off, centroids, nodes or both), surface pressure point maps per flight
-    condition case (``pressure.py``): p = p_inf + q Cp on thick components."""
+    correction, and, with ``export_pressure`` (off, centroids, nodes or both), Cp point maps per flight condition case
+    (``pressure.py``): Cp on thick components, Delta Cp on thin ones."""
     tris = vspgeom.level0(g)
     thin = vspgeom.thin_parts(os.path.join(work, case + ".vkey"))
     faces = np.array([t for t, _ in tris], int)
@@ -265,7 +265,7 @@ def surface_outputs(work, case, g: vspgeom.VSPGeom, s: Settings, header, data, l
     removed = pressure.clear(base)
     if mode == "off":
         if removed:
-            log(f"removed {removed} pressure files of an earlier run (Export Pressures is off)")
+            log(f"removed {removed} Cp files of an earlier run (Export Pressures is off)")
         return
     if flight is None:
         raise DriverError("pressure export needs the flight condition")
@@ -281,10 +281,11 @@ def surface_outputs(work, case, g: vspgeom.VSPGeom, s: Settings, header, data, l
         c = corners[thick]
         vec = 0.5 * np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
         vec *= np.sign((centroids[thick] * vec).sum()) or 1.0  # outward: sum c . S = 3 x volume > 0
-        pressure.write_faces(base, centroids[thick], vec, [f"part {g.parts[i]}" for (_, i), t in zip(tris, thick) if t])
+        pressure.write_faces(base, centroids[thick], vec, vec / np.linalg.norm(vec, axis=1)[:, None],
+                             [f"part {g.parts[i]}" for (_, i), t in zip(tris, thick) if t])
     i_mach, i_aoa, i_beta = header.index("Mach"), header.index("AoA"), header.index("Beta")
     i_re = header.index("Re/1e6")
-    kinds = {"pressure": np.flatnonzero(thick), "pressure_jump": np.flatnonzero(is_thin)}
+    kinds = {"cp": np.flatnonzero(thick), "cp_jump": np.flatnonzero(is_thin)}
 
     def solution(row):
         # VSPAERO solves Mach 0 as Mach 0.001 and lists it so in .adb.cases.
@@ -302,27 +303,25 @@ def surface_outputs(work, case, g: vspgeom.VSPGeom, s: Settings, header, data, l
             continue  # outside the Mach numbers this run solved (Mach Min / Mach Max)
         row = min(rows, key=lambda r: abs(np.log(max(r[i_re] * 1e6, 1.0)) - np.log(max(fc["Re_cref"], 1.0))))
         cp = solution(row)
-        q, p_inf = fc["Dynamic_Pressure"], fc["Pressure"]
         for kind, sel in kinds.items():
             if not len(sel):
                 continue
-            offset = p_inf if kind == "pressure" else 0.0  # the jump is q Delta Cp
             pts, vals = [], []
             if mode in ("centroids", "both"):
                 pts.append(centroids[sel])
-                vals.append(offset + q * cp[sel])
+                vals.append(cp[sel])
             if mode in ("nodes", "both"):  # area-weighted average of the faces around each node
                 at = faces[sel].ravel()
                 used = np.unique(at)
                 num = np.bincount(at, np.repeat(areas[sel] * cp[sel], 3), len(g.nodes))
                 den = np.bincount(at, np.repeat(areas[sel], 3), len(g.nodes))
                 pts.append(g.nodes[used])
-                vals.append(offset + q * num[used] / den[used])
+                vals.append(num[used] / den[used])
             pressure.write(base, fc["Case"], np.vstack(pts), np.concatenate(vals), kind)
         written.append(int(fc["Case"]))
     which = " and ".join(k for k, sel in kinds.items() if len(sel))
     where = {"centroids": "centroids", "nodes": "nodes", "both": "centroids and nodes"}[mode]
-    log(f"{which} (Pa) at the panels' {where} of flight condition cases {', '.join(map(str, written))}")
+    log(f"{which} at the panels' {where} of flight condition cases {', '.join(map(str, written))}")
 
 
 def pressure_centers(work, case, header, data, s: Settings, log):

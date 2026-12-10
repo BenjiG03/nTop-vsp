@@ -26,7 +26,7 @@ MM = 0.001
 ALIGNED_DEG = 25.0  # a face is aligned when the Body's normal at its centroid is within this of its own normal
 ALIGNED_COS = np.cos(np.radians(ALIGNED_DEG))
 MIN_ALIGNED_SHARE = 0.5  # below this share of the mesh area aligned
-CP_MAX_MODES = ("modified", "classical", "user")
+CP_MAX_MODES = ("modified", "classical")
 METHODS = ("newtonian", "tangent_wedge", "tangent_cone")
 COMPONENTS = ("all", "wings", "bodies")  # of an OpenVSP model: Wing components are wings, every other kind a body
 # The Tangent Wedge block's default Body, a sphere 10 km from the origin; the block writes the Body's value at this
@@ -230,7 +230,7 @@ def frame(aft, up):
 
 
 def cp_max(mach, mode, gamma=1.4):
-    """Cp_max common to the faces (Modified or Classical; User Defined is per face)."""
+    """Stagnation Cp_max (Modified or Classical), before the faces' Cp Max Factor."""
     return cp_max_stagnation(mach, gamma) if mode == "modified" else 2.0
 
 
@@ -241,11 +241,12 @@ def _impact(method):
     return None if method == "newtonian" else method.split("_")[1]
 
 
-def face_cp(normals, cp_max_field, c, mode, gamma=1.4, method="newtonian", expansion="prandtl_meyer",
+def face_cp(normals, cp_max_factor, c, mode, gamma=1.4, method="newtonian", expansion="prandtl_meyer",
             separated="freestream"):
-    """Cp of every face at condition ``c`` (Mach, AoA, Beta; ``normals`` in body axes x aft, y right, z up)."""
+    """Cp of every face at condition ``c`` (Mach, AoA, Beta; ``normals`` in body axes x aft, y right, z up).
+    Cp_max = the ``mode`` value times ``cp_max_factor`` (per face, or None for 1)."""
     v = wind_axes(c["AoA"], c["Beta"])[0]
-    cpm = cp_max_field if mode == "user" else cp_max(c["Mach"], mode, gamma)
+    cpm = cp_max(c["Mach"], mode, gamma) * (1.0 if cp_max_factor is None else np.asarray(cp_max_factor, float))
     impact = _impact(method)
     if impact:
         return lm.tangent_wedge_cp(np.arcsin(np.clip(-(normals @ v), -1.0, 1.0)), c["Mach"], cpm, gamma, expansion,
@@ -253,7 +254,7 @@ def face_cp(normals, cp_max_field, c, mode, gamma=1.4, method="newtonian", expan
     return cpm * np.maximum(-(normals @ v), 0.0) ** 2
 
 
-def coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, axes, ref, gamma=1.4,
+def coefficients(centroids, vector_areas, normals, cp_max_factor, conds, mode, axes, ref, gamma=1.4,
                  method="newtonian", expansion="prandtl_meyer", separated="freestream"):
     """DataFrame of HEADER, one row per condition (``conds``: DataFrame with Mach, AoA, Beta). Lengths in metres,
     areas in m^2."""
@@ -262,15 +263,14 @@ def coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, ax
     G = np.hstack([vector_areas, np.cross(centroids - centre, vector_areas)])
     V, d_of = mk.directions(conds, R)
     machs = conds["Mach"].to_numpy(float)
-    field = mode == "user"
-    cpm_face = np.asarray(cp_max_field, float) if field else np.ones(len(normals))
-    cpm_cond = np.array([1.0 if field else cp_max(m, mode, gamma) for m in machs])
+    cpm_face = np.ones(len(normals)) if cp_max_factor is None else np.asarray(cp_max_factor, float)
+    cpm_cond = np.array([cp_max(m, mode, gamma) for m in machs])
     impact = _impact(method)
     if impact:
         unique, m_of = np.unique(machs, return_inverse=True)
         laws = [mk.law_table(m, gamma, impact, expansion, separated) for m in unique]
         raw = mk.law_sums(normals, G, V, d_of, np.array([t[2] for t in laws]), np.array([t[0] for t in laws]),
-                          np.array([t[1] for t in laws]), cpm_cond, cpm_face, field, m_of.ravel(), mk.TABLE_POINTS)
+                          np.array([t[1] for t in laws]), cpm_cond, cpm_face, m_of.ravel(), mk.TABLE_POINTS)
     else:
         raw = mk.newtonian_sums(normals, G, V, cpm_face)[d_of] * cpm_cond[:, None]
     out = pd.DataFrame(mk.to_coefficients(raw, R, ref), columns=HEADER[3:9])
@@ -287,15 +287,12 @@ def no_body(body_check):
     return bool(np.isclose(body_check, -NO_BODY_RADIUS_MM * MM, rtol=1e-6, atol=0.0))
 
 
-def read_values(base, centroids_mm, user_cp_max):
-    """nTop's values at the face centroids: (Cp Max Field or None, gradient (n, 3)), from its point-map exports (x, y,
+def read_values(base, centroids_mm):
+    """nTop's values at the face centroids: (Cp Max Factor (n,), gradient (n, 3)), from its point-map exports (x, y,
     z in mm, then the value or vector), checked to list the faces in order."""
     out = []
-    for suffix, width in (("cp_max", 4), ("gradient", 6)):
+    for suffix, width in (("cp_max_factor", 4), ("gradient", 6)):
         path = f"{base}.ntvsp.mesh_{suffix}.csv"
-        if suffix == "cp_max" and not user_cp_max:
-            out.append(None)
-            continue
         if not os.path.isfile(path):
             raise DriverError(f"{path} not found (nTop's evaluation of the body at the face centroids)")
         v = pd.read_csv(path, header=None, dtype=float).to_numpy()
@@ -348,8 +345,8 @@ def faces_base(s: Settings, base):
     return os.path.abspath(f) if f else base
 
 
-def model_mesh(s: Settings, base, user_cp_max, log):
-    """The faces in metres: (centroids, vector areas, unit normals, Cp Max Field or None, component of each face). The
+def model_mesh(s: Settings, base, log):
+    """The faces in metres: (centroids, vector areas, unit normals, Cp Max Factor, component of each face). The
     normals are the Body's gradient (nTop's exports under ``base``), or the faces' own when the Body is the block's
     placeholder."""
     at = faces_base(s, base)
@@ -357,10 +354,14 @@ def model_mesh(s: Settings, base, user_cp_max, log):
     parts = np.loadtxt(at + ".ntvsp.mesh_parts.csv", dtype=int, ndmin=1)
     if len(parts) != len(c_mm):
         raise DriverError(f"{at}.ntvsp.mesh_parts.csv has {len(parts)} rows for {len(c_mm)} faces")
-    cp_max_field, gradient = read_values(base, c_mm, user_cp_max)
+    factor, gradient = read_values(base, c_mm)
     vector_areas = s_mm2 * MM * MM
     normals = unit_normals(None if no_body(s.real("body_check")) else gradient, vector_areas, log)
-    return c_mm * MM, vector_areas, normals, cp_max_field, parts
+    if not np.all(np.isfinite(factor)) or factor.min() < 0.0:
+        raise DriverError("the Cp Max Factor is negative or not finite at some faces")
+    if np.ptp(factor) > 0.0 or factor[0] != 1.0:
+        log(f"Cp Max Factor from {factor.min():.4g} to {factor.max():.4g} over the faces")
+    return c_mm * MM, vector_areas, normals, factor, parts
 
 
 def main(settings_path):
@@ -390,13 +391,10 @@ def main(settings_path):
         if sub:
             raise DriverError(f"the tangent {impact} needs a supersonic freestream: the flight condition has Mach "
                               f"{', '.join(f'{m:g}' for m in sub)} in [Mach Min, Mach Max); set Mach Min above 1")
-    stale = base + ".ntvsp.mesh_cp_max.csv"
-    if mode != "user" and os.path.isfile(stale):  # left by an earlier User Defined run of this case
-        os.remove(stale)
     at = faces_base(s, base)
     with open(at + ".ntvsp.mesh_scope.txt", encoding="utf-8") as f:
         components = f.read().strip()
-    centroids, vector_areas, normals, cp_max_field, parts = model_mesh(s, base, mode == "user", log)
+    centroids, vector_areas, normals, factor, parts = model_mesh(s, base, log)
     closure = np.linalg.norm(vector_areas.sum(axis=0)) / np.linalg.norm(vector_areas, axis=1).sum()
     law = ("Modified Newtonian" if not impact else
            f"tangent {impact} + {'Prandtl-Meyer' if expansion == 'prandtl_meyer' else 'Newtonian shadow'}"
@@ -408,23 +406,23 @@ def main(settings_path):
         log("note: the mesh is not closed (its vector areas do not sum to zero)")
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
     removed = pressure.clear(base)
-    out = coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, axes, fl.ref, method=method,
+    out = coefficients(centroids, vector_areas, normals, factor, conds, mode, axes, fl.ref, method=method,
                        expansion=expansion, separated=separated)
     if export:
         R = np.column_stack(axes)
         names = read_part_names(at)
-        pressure.write_faces(base, centroids, vector_areas, [names[p] for p in parts])
+        pressure.write_faces(base, centroids, vector_areas, normals, [names[p] for p in parts])
         cases = pressure.cases_at(fl, conds)
         for (m, a, b), at in cases.groupby(["Mach", "AoA", "Beta"]):
-            cp = face_cp(normals @ R, cp_max_field, {"Mach": m, "AoA": a, "Beta": b}, mode, method=method,
+            cp = face_cp(normals @ R, factor, {"Mach": m, "AoA": a, "Beta": b}, mode, method=method,
                          expansion=expansion, separated=separated)
             for row in at.itertuples():
-                pressure.write(base, row.Case, centroids, row.Pressure + row.Dynamic_Pressure * cp)
-        log(f"pressures (Pa) at the {len(centroids)} face centroids of flight condition cases "
+                pressure.write(base, row.Case, centroids, cp)
+        log(f"Cp at the {len(centroids)} face centroids of flight condition cases "
             f"{', '.join(str(int(n)) for n in sorted(cases['Case']))}: "
-            f"{os.path.basename(base)}.ntvsp.pressure.<Case>.csv")
+            f"{os.path.basename(base)}.ntvsp.cp.<Case>.csv")
     elif removed:
-        log(f"removed {removed} pressure files of an earlier run (Export Pressures is off)")
+        log(f"removed {removed} Cp files of an earlier run (Export Pressures is off)")
     write_table(base + ".ntvsp.coefficients.csv", out)
     log("done")
     log.close()

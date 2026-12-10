@@ -11,7 +11,7 @@ chord and moment point):
 **Aero Database (VSP)** sums any mix of them, each over its own Mach range, into a six-degree-of-freedom database.
 **Aero Fit (VSP)** models reference tables (CFD, test data) from the methods by linear regression, PySR, kriging or
 hierarchical Bayes and returns a recipe for new configurations; **Cp Fit (VSP)** does the same on per-face surface Cp
-and integrates; **Cp Max Calibration (VSP)** fits a Cp_max field for Modified Newtonian.
+and integrates; **Cp Max Calibration (VSP)** fits a Cp Max Factor field for Modified Newtonian.
 **Center of Pressure (VSP)** and **Polar Plot (VSP)** read it. Because the geometry stays parametric in nTop, its
 inputs can be database variables too: `examples/x59_doe.py` runs a design of experiments over an X-59-style wing.
 
@@ -87,9 +87,9 @@ Command blocks.
 | Local Inclination (VSP) | results path | the solver both call, on a faces step's faces |
 | Shock-Expansion on Mesh (VSP) | results path | streamlines traced on OpenVSP's surface grids, marched through expansions and shocks |
 | Modified Newtonian Pressure (VSP) | scalar field | static pressure (Pa) of one case on the body |
-| Surface Pressure (VSP) | Scalar Point Map | exported static pressure (Pa) of one case |
-| Surface Cp (VSP) | Scalar Point Map | the same as Cp = (p − p_inf) / q |
-| Surface Pressure Jump (VSP) | Scalar Point Map | VSPAERO thin-surface pressure jump plus a Reference Pressure |
+| Surface Cp (VSP) | Scalar Point Map | exported Cp of one case |
+| Surface Pressure (VSP) | Scalar Point Map | the same as p_inf + q Cp (Pa) |
+| Surface Pressure Jump (VSP) | Scalar Point Map | VSPAERO thin-surface jump q ΔCp plus a Reference Pressure |
 | Viscous Correction (VSP) | results path | skin friction at every condition, summed over an OpenVSP model's faces |
 | Aero Coefficients (VSP) | results path | six coefficient lists from anywhere |
 | Aero Contribution (VSP) and its wrappers | text | one analysis's share of the database: Use, Mach range, Scale |
@@ -102,8 +102,8 @@ Command blocks.
 | Cp Fit Case (VSP) | text | one configuration: reference surface Cp, methods with exported pressures |
 | Cp Fit (VSP) | recipe path | a model of the reference Cp per face; Cp and integrated-load metrics |
 | Apply Cp Fit (VSP) | results path | a Cp recipe on one configuration's exported pressures, integrated |
-| Cp Max Calibration (VSP) | recipe path | Cp_max(x/L) for Modified Newtonian, fitted to windward reference Cp |
-| Apply Cp Max Calibration (VSP) | scalar field | the Cp_max field of one configuration, for Cp Max Field |
+| Cp Max Calibration (VSP) | recipe path | a Cp Max Factor(x/L) for Modified Newtonian, fitted to windward reference Cp |
+| Apply Cp Max Calibration (VSP) | scalar field | the Cp Max Factor of one configuration |
 | Aero Database (VSP) | results path | sums contributions at every condition; design variables; DOE file |
 | Aero Database Coefficient / Table (VSP) | list of reals / table | one column, or the whole database |
 | Center of Pressure (VSP) | list of points | centres of pressure, or each alpha sweep's aerodynamic centre |
@@ -199,8 +199,8 @@ coefficient table. The fitted design is within 1 to 2% of hand-written designs.
 ## Newtonian, tangent wedge and viscous correction
 
 - **Modified Newtonian (VSP)**: Cp = Cp_max max(−n·V, 0)², n the unit gradient of the body's field; one Surface
-  Integral per component. Cp_max: Rayleigh pitot (Modified), 2 (Classical) or a **Cp Max Field**. No
-  self-shadowing.
+  Integral per component. Cp_max: Rayleigh pitot (Modified) or 2 (Classical), times the **Cp Max Factor** (a
+  scalar field, default 1; also on Local Inclination and Viscous Correction). No self-shadowing.
 - **Local Inclination on Model / on Mesh (VSP)** (`run_local_inclination.py`): a faces step, then **Local
   Inclination (VSP)**, the shared solver. On Model: OpenVSP's CompGeom trims the components and **Components** picks
   the exposed wings, bodies (every other component) or both (needs `VSP_PATH`); Viscous Correction lists its faces
@@ -239,11 +239,12 @@ skip the per-run Python and numba start-up (about 1 to 2 s).
 ## Surface pressures
 
 **Export Pressures** (Off by default) on VSPAERO Analysis, Local Inclination and Shock-Expansion on Mesh
-writes one point map per flight condition case:
-`<Case Name>.ntvsp.pressure.<Case>.csv` (p_inf + q Cp, Pa) and, for VSPAERO's thin surfaces,
-`.pressure_jump.<Case>.csv` (q ΔCp), plus `.pressure_faces.csv` (the faces: centroid, outward vector area,
-component; VSPAERO: Centroids only) for Cp Fit. Read them with **Surface Pressure (VSP)**, **Surface Cp (VSP)** (also given the
-Flight Condition) or **Surface Pressure Jump (VSP)**, which adds a required **Reference Pressure**. Case numbers are the Case column of
+writes Cp, one point map per flight condition case:
+`<Case Name>.ntvsp.cp.<Case>.csv` and, for VSPAERO's thin surfaces, `.cp_jump.<Case>.csv` (ΔCp), plus
+`.pressure_faces.csv` (the faces: centroid, outward vector area, the unit normal the method used, component; VSPAERO:
+Centroids only) for Cp Fit and Cp Max Calibration.
+Read them with **Surface Cp (VSP)**, or as pressures with **Surface Pressure (VSP)** (p_inf + q Cp) and **Surface
+Pressure Jump (VSP)** (q ΔCp plus a required **Reference Pressure**), both given the Flight Condition. Case numbers are the Case column of
 `<Flight Condition>.ntvsp.flight.csv`. Modified Newtonian's pressure is the field of **Modified Newtonian Pressure
 (VSP)**; Body Lift exports none.
 
@@ -336,11 +337,14 @@ Methods**' sum, modelled from Mach, α, β alone; the methods stay at weight 1).
    `.cp_fit_loads.csv`, `.cp_fit_points.csv`, `<case>_charts/` (Cp and loads parity, the model's charts). **Apply Cp
    Fit (VSP)** evaluates it on a configuration's exported pressures and integrates (optionally exporting the
    corrected pressures).
-6. **Cp Max Calibration (VSP)**: windward, Modified Newtonian is Cp = Cp_max sin²δ, linear in Cp_max, so Cp_max(x/L)
-   = Σ w · basis {1, x/L, (x/L)²} (× each Geometry Parameter) is a linear regression (or Hierarchical Bayes) on the
-   Cp Fit Cases' windward faces; x/L = (x − Model.X_Min) / Model.Length. Leeward faces are left out; the field does
-   not vary with Mach. **Apply Cp Max Calibration (VSP)** returns the configuration's field for Cp Max Field
-   (Stagnation Pressure User Defined).
+6. **Cp Max Calibration (VSP)**: windward, Modified Newtonian is Cp = k · Cp_max(M) sin²δ, linear in the factor k,
+   so k(x/L) = Σ w · basis {1, x/L, (x/L)²} (× each Geometry Parameter) is a linear regression (or Hierarchical
+   Bayes); Cp_max from its **Stagnation Pressure**, x/L = (x − Model.X_Min) / Model.Length, k independent of Mach.
+   **Fit To** Surface Pressures: reference Cp on the windward faces (Cp Fit Cases). Forces and Moments: a Reference
+   Aero Table's CL, CD, CY, Cl, Cm, Cn (**Coefficients**; Aero Fit Cases), each basis term's Newtonian Cp integrated
+   over the faces; coefficients enter unweighted. Either way the faces are the first contribution's (Export
+   Pressures on), with their own normals. **Apply Cp Max Calibration (VSP)** returns the configuration's field for
+   **Cp Max Factor** (use the recipe's Stagnation Pressure).
 
 Moment weights hold for moments about comparable points. Study: `validation/aero_fit/REPORT.md`, example notebook
 `examples/Aero Fit.ntop`.
@@ -365,6 +369,27 @@ The block owns the line of action: **Line of Action Point**, and **Line of Actio
 the **Freestream** (positive is drag). The driver divides by q Sref; the moment comes from the point. Start from
 `examples/external_force_template.py`; the tool's packages must be installed in the `.venv`.
 
+## Scripting nTop and PySR (`vsp_ntop.lab`)
+
+For trying parameters in nTop and fitting equations to your own data, from the `.venv`:
+
+```python
+from vsp_ntop import lab
+
+nb = lab.Notebook("study.ntop", work="runs/lab")        # inputs read once with ntopcl -t (or template=...)
+nb.inputs                                               # name -> Input(type, units, default)
+runs = nb.sweep([{"Fin Span": s} for s in (150.0, 190.0, 230.0)], reuse=True)
+df = lab.table(runs)                                    # inputs, scalar outputs, ok, seconds per run
+
+eq = lab.fit_equation(df[["Fin Span"]], df["CD"], max_complexity=12, unary_operators=["sin"])
+eq.formula, eq.front_table, eq.predict(df), eq.at_complexity(5)
+eq.save("cd.json")
+```
+
+Values are in each input's own units, or `(value, "units")`. `run.outputs` decodes ntopcl's outputs (text, numbers,
+points, lists, tables). `reuse=True` skips runs whose inputs and notebook are unchanged. `fit_equation` is the PySR
+setup Aero Fit uses (seeded, serial, y standardized); extra keywords go to `PySRRegressor`. See `vsp_ntop/lab.py`.
+
 ## Tests and headless runs
 
 ```bash
@@ -373,7 +398,7 @@ the **Freestream** (positive is drag). The driver divides by q Sref; the moment 
 
 `test_aero_fit.py` (about a minute, no nTop) recovers a known recipe from synthetic methods and checks kriging,
 PySR, residual fits, the holdout, geometry parameters and the Bayes update against it; `test_cp_fit.py` recovers a
-Cp mix and a Cp_max field on spheroids. The E2E tests (about 2 minutes) run
+Cp mix and a Cp Max Factor on spheroids. The E2E tests (about 2 minutes) run
 `tests/e2e.ntop` with ntopcl: a sphere, a plate, a 15° cone and a diamond wing at Mach 3 and 8, checking the
 Newtonian, local-inclination (model and mesh), shock-expansion blocks, the database, the pressure export, the readers, Aero Fit
 (stepwise, kriging, Bayes with Known Points) on the plate, Cp Fit and Cp Max Calibration (fed back to Local

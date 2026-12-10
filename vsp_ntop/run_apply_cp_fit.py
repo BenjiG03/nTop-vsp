@@ -67,7 +67,7 @@ def main(settings_path):
         rows.append([cond["Mach"], cond["AoA"], cond["Beta"], *surf.loads(cp), ref[0], ref[1], ref[2], *ref[3]])
         if export:
             for row in pressure.cases_at(flight, pd.DataFrame([cond])).itertuples():
-                pressure.write(base, row.Case, surf.centroids, row.Pressure + row.Dynamic_Pressure * cp)
+                pressure.write(base, row.Case, surf.centroids, cp)
                 written.append(int(row.Case))
     if not rows:
         raise DriverError("the methods have no exported pressures at any condition of their flight condition: switch "
@@ -79,11 +79,11 @@ def main(settings_path):
             f"{span['Mach'][1]:g}, AoA {span['AoA'][0]:g} to {span['AoA'][1]:g}, Beta {span['Beta'][0]:g} to "
             f"{span['Beta'][1]:g}): extrapolated")
     if export:
-        pressure.write_faces(base, surf.centroids, surf.S, surf.components)
-        log(f"corrected pressures (Pa) at the face centroids of flight condition cases "
-            f"{', '.join(map(str, sorted(written)))}: {case}.ntvsp.pressure.<Case>.csv")
+        pressure.write_faces(base, surf.centroids, surf.S, surf.unit_normals, surf.components)
+        log(f"corrected Cp at the face centroids of flight condition cases "
+            f"{', '.join(map(str, sorted(written)))}: {case}.ntvsp.cp.<Case>.csv")
     elif removed:
-        log(f"removed {removed} pressure files of an earlier run (Export Pressures is off)")
+        log(f"removed {removed} Cp files of an earlier run (Export Pressures is off)")
     write_table(base + ".ntvsp.coefficients.csv", pd.DataFrame(rows, columns=HEADER))  # moments over Sref cref
     log("done")
     log.close()

@@ -7,8 +7,6 @@ and the methods (called m1, m2, ...), operators + - * /.
 from __future__ import annotations
 
 import re
-import shutil
-import tempfile
 
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
@@ -102,40 +100,20 @@ def _inputs(cond, methods, names):
 
 def pysr_fit(cond, methods, y, complexity, iterations, seed=0):
     """An equation for ``y`` over the inputs that vary and ``methods`` (name -> array, called m1, m2, ...)."""
-    try:
-        from pysr import PySRRegressor
-    except ImportError:
-        raise DriverError("PySR is not installed in this Python: pip install pysr")
+    from .lab import fit_equation
     names = list(methods)
     cols = {k: v for k, v in _inputs(cond, methods, names).items() if np.ptp(v) > 0}
-    ym, ys = float(np.mean(y)), float(np.std(y)) or 1.0
-    out = tempfile.mkdtemp(prefix="ntvsp_pysr_")
     try:
-        r = PySRRegressor(binary_operators=["+", "-", "*", "/"], maxsize=int(complexity), niterations=int(iterations),
-                          populations=8, population_size=40, model_selection="best", random_state=seed,
-                          deterministic=True, parallelism="serial", progress=False, verbosity=0,
-                          output_directory=out)
-        r.fit(np.column_stack(list(cols.values())), (y - ym) / ys, variable_names=list(cols))
-        equation = str(r.sympy())
-        eqs = r.equations_
-        front = [[int(c), float(l) * ys * ys, str(e)] for c, l, e in zip(eqs["complexity"], eqs["loss"],
-                                                                        eqs["sympy_format"])]
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
-    return {"equation": equation, "variables": list(cols), "methods": {f"m{i + 1}": m for i, m in enumerate(names)},
-            "scale": ys, "offset": ym, "front": front}  # front: complexity, training mean squared error, equation
+        eq = fit_equation(cols, y, complexity, iterations, seed)
+    except ImportError as e:
+        raise DriverError(str(e))
+    return {**eq.to_dict(), "methods": {f"m{i + 1}": m for i, m in enumerate(names)}}
 
 
 def pysr_predict(state, cond, methods):
-    import sympy
-    syms = {v: sympy.Symbol(v) for v in state["variables"]}
-    f = sympy.lambdify(list(syms.values()), sympy.sympify(state["equation"], locals=syms), "numpy")
+    from .lab import Equation
     named = {k: methods[m] for k, m in state["methods"].items()}
-    cols = {**cond, **named}
-    n = len(next(iter(cols.values())))
-    with np.errstate(all="ignore"):
-        v = np.broadcast_to(np.asarray(f(*(cols[k] for k in state["variables"])), float), (n,))
-    return state["offset"] + state["scale"] * v
+    return Equation.from_dict(state).predict({**cond, **named})
 
 
 def describe_pysr(state):

@@ -1,5 +1,5 @@
-"""Apply a Cp Max Calibration recipe to one configuration: Cp_max = C0 + C1 u + C2 u^2, u = (x - X_Min) / Length,
-written as ``<Case Name>.ntvsp.cp_max_field.csv`` for the block to build the Cp Max Field.
+"""Apply a Cp Max Calibration recipe to one configuration: factor = C0 + C1 u + C2 u^2, u = (x - X_Min) / Length,
+written as ``<Case Name>.ntvsp.cp_max_factor.csv`` for the block to build the Cp Max Factor field.
 
     python -m vsp_ntop.run_apply_cp_max SETTINGS_FILE
 """
@@ -35,11 +35,12 @@ def main(settings_path):
     c = field_coefficients(*r["fitted"], params)
     u = np.linspace(0.0, 1.0, 101)
     cpm = c[0] + c[1] * u + c[2] * u * u
-    log(f"recipe {path} ({r['model']}): Cp_max = {c[0]:.4g} + {c[1]:.4g} u + {c[2]:.4g} u^2, u = (x - "
-        f"{x0 * 1000:.2f} mm) / {length * 1000:.2f} mm; from {cpm.min():.4g} to {cpm.max():.4g} along the body")
+    log(f"recipe {path} ({r['model']}): Cp Max Factor = {c[0]:.4g} + {c[1]:.4g} u + {c[2]:.4g} u^2, u = (x - "
+        f"{x0 * 1000:.2f} mm) / {length * 1000:.2f} mm; from {cpm.min():.4g} to {cpm.max():.4g} along the body; set "
+        f"Stagnation Pressure to {r['stagnation']}, as fitted")
     if cpm.min() <= 0.0:
-        log("warning: Cp_max is not positive everywhere along the body")
-    write_csv(os.path.join(work, case + ".ntvsp.cp_max_field.csv"), ["X_Min", "Length", "C0", "C1", "C2"],
+        log("warning: the factor is not positive everywhere along the body")
+    write_csv(os.path.join(work, case + ".ntvsp.cp_max_factor.csv"), ["X_Min", "Length", "C0", "C1", "C2"],
               [[x0, length, *c]])
     log("done")
     log.close()

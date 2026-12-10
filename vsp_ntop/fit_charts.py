@@ -290,7 +290,7 @@ def _start(folder):
 def loads_parity(plt, folder, name, loads, keys, coefficients):
     """Integrated loads: reference against each of ``keys`` (prediction names), one panel per coefficient."""
     from .cpfit import significant
-    shown = [j for j, c in enumerate(coefficients) if c in significant(loads)]
+    shown = [j for j, c in enumerate(coefficients) if c in significant(loads, coefficients)]
     fig, axes = plt.subplots(1, len(shown), figsize=(3.3 * len(shown), 3.4), squeeze=False)
     styles = {"fit": (CATEGORICAL[0], "o"), "cross_validated": (CATEGORICAL[1], "s"), "sum_of_methods": (SUM, "^")}
     for ax, j in zip(axes[0], shown):
@@ -326,23 +326,26 @@ def write_cp(folder, f, y, group, cases, errors, loads, values, columns, params,
     return [p for p in out if p]
 
 
-def write_cp_max(folder, f, y, group, cases, fields, errors, loads, values, columns, params, coefficients):
-    """Cp Max Calibration charts: windward Cp parity, each configuration's Cp_max along the body, loads."""
+def write_cp_max(folder, f, cases, fields, errors, y, group, label, parity_errors, loads, values, columns, params,
+                 coefficients):
+    """Cp Max Calibration charts: parity of what was fitted (windward Cp or loads), each configuration's Cp Max
+    Factor along the body, integrated loads."""
     plt = _start(folder)
-    out = [parity(plt, folder, "Cp_parity.png", "windward Cp", y, [("fit", f.fitted, errors["Cp"]["fit"]),
-                  ("cross-validated", f.cross_validated, errors["Cp"]["cross_validated"])], group, cases)]
+    out = [parity(plt, folder, "parity.png", label, y, [("fit", f.fitted, parity_errors["fit"]),
+                  ("cross-validated", f.cross_validated, parity_errors["cross_validated"])], group, cases)]
     fig, ax = plt.subplots(figsize=(6.0, 3.4))
     s = np.linspace(0.0, 1.0, 101)
     for i, (name, _, _, c0, c1, c2, _, _) in enumerate(fields):
         ax.plot(s, c0 + c1 * s + c2 * s * s, color=CATEGORICAL[i % 8], label=name)
     ax.set_xlabel("x / L")
-    ax.set_ylabel("Cp_max")
-    ax.set_title("Cp_max field along each configuration", loc="left")
+    ax.set_ylabel("Cp Max Factor")
+    ax.set_title("Cp Max Factor along each configuration", loc="left")
     ax.legend(fontsize=8)
     fig.tight_layout()
-    out.append(_save(plt, fig, folder, "Cp_max_fields.png"))
+    out.append(_save(plt, fig, folder, "Cp_max_factors.png"))
     out.append(bars(plt, folder, "summary.png", [(f"{k}: RMS error", error_rows(e)) for k, e in errors.items()]))
-    out.append(loads_parity(plt, folder, "loads_parity.png", loads, [k for k in loads[0] if k != "reference"],
-                            coefficients))
-    out += model_charts(plt, folder, "Cp_max", f, values, columns, params, cases)
+    if loads:
+        out.append(loads_parity(plt, folder, "loads_parity.png", loads, [k for k in loads[0] if k != "reference"],
+                                coefficients))
+    out += model_charts(plt, folder, "Cp_max_factor", f, values, columns, params, cases)
     return [p for p in out if p]

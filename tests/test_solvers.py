@@ -72,19 +72,28 @@ def per_condition(cen, va, n, field, conds, mode, method, **kw):
 
 
 @pytest.mark.parametrize("body", ["sphere", "box"])
-@pytest.mark.parametrize("mode", ["modified", "classical", "user"])
+@pytest.mark.parametrize("mode", ["modified", "classical"])
 @pytest.mark.parametrize("method, kw", LAWS)
 def test_mesh_laws_match_the_per_condition_sums(meshes, body, mode, method, kw):
     """Newtonian exactly (one sum per direction); the tangent laws to the tables' accuracy, above detachment too."""
     _, cen, va = meshes[body]
     n = unit(va)
-    field = np.random.default_rng(0).uniform(1.6, 2.0, len(n))
+    field = np.random.default_rng(0).uniform(0.8, 1.2, len(n))
     conds = conditions((0.6, 3.0) if method == "newtonian" else (1.5, 3.0, 8.0))
     got = rm.coefficients(cen, va, n, field, conds, mode, AXES, REF, method=method, **kw)
     want = per_condition(cen, va, n, field, conds, mode, method, **kw)
     assert (got[["Mach", "AoA", "Beta"]].to_numpy() == conds[["Mach", "AoA", "Beta"]].to_numpy()).all()
     tol = 1e-12 if method == "newtonian" else 2e-6
     assert np.abs(got[COLS].to_numpy() - want).max() <= tol * np.abs(want).max()
+
+
+def test_cp_max_factor_multiplies_the_stagnation_value(meshes):
+    """A constant Cp Max Factor scales Modified Newtonian's loads by itself."""
+    _, cen, va = meshes["sphere"]
+    conds = conditions((0.6, 3.0))
+    one = rm.coefficients(cen, va, unit(va), None, conds, "modified", AXES, REF)[COLS].to_numpy()
+    got = rm.coefficients(cen, va, unit(va), np.full(len(va), 1.3), conds, "modified", AXES, REF)[COLS].to_numpy()
+    assert got == pytest.approx(1.3 * one, rel=1e-12, abs=1e-15)
 
 
 def test_tangent_wedge_on_a_plate_is_the_oblique_shock_and_expansion():
@@ -104,13 +113,13 @@ def test_tangent_wedge_on_a_plate_is_the_oblique_shock_and_expansion():
 
 @pytest.mark.parametrize("body", ["sphere", "box"])
 @pytest.mark.parametrize("mode, inviscid, transition, wall_t", [
-    ("modified", "newtonian", 5e5, None), ("classical", "newtonian", 0.0, None), ("user", "newtonian", 1e300, None),
+    ("modified", "newtonian", 5e5, None), ("classical", "newtonian", 0.0, None), ("classical", "newtonian", 1e300, None),
     ("modified", "freestream", 5e5, None), ("modified", "newtonian", 5e5, 300.0),
     ("modified", "newtonian", 1e6, 900.0)])
 def test_friction_matches_the_ntop_graph(meshes, body, mode, inviscid, transition, wall_t):
     tri, cen, va = meshes[body]
     n = unit(va)
-    field = np.random.default_rng(1).uniform(1.6, 2.0, len(n))
+    field = np.random.default_rng(1).uniform(0.8, 1.2, len(n))
     verts = np.unique(tri.reshape(-1, 3), axis=0)
     conds = conditions((0.6, 2.0, 6.0), alphas=(-40.0, 0.0, 10.0, 25.0), altitudes=(0.0, 8000.0, 20000.0))
     got = rv.friction(cen, va, n, verts, field, conds, mode, inviscid, AXES, REF, transition, wall_t or 0.0)
@@ -121,7 +130,7 @@ def test_friction_matches_the_ntop_graph(meshes, body, mode, inviscid, transitio
         v = wind_axes(c["AoA"], c["Beta"])[0]
         cp = np.zeros(len(n))
         if inviscid == "newtonian":
-            cp = (field if mode == "user" else rm.cp_max(c["Mach"], mode)) * np.maximum(-(n @ v), 0.0) ** 2
+            cp = rm.cp_max(c["Mach"], mode) * field * np.maximum(-(n @ v), 0.0) ** 2
         raw = skin_friction(cp, n, cen, np.linalg.norm(va, axis=1), v, (verts @ v).min(), c["Mach"], c["Pressure"],
                             c["Temperature"], cen - REF[3], transition, wall_t)
         want = np.concatenate([raw[:3] / REF[0], raw[3:] / (REF[0] * REF[2])])

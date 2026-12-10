@@ -23,7 +23,7 @@ def mesh(case):
     reads them."""
     base = os.path.join(WORK, case)
     s = Settings(base + ".ntvsp.settings.txt")
-    cen, va, n, _, parts = rm.model_mesh(s, base, False, lambda m: None)
+    cen, va, n, _, parts = rm.model_mesh(s, base, lambda m: None)
     tri = rm.read_stl(base + ".ntvsp.mesh.stl")
     tri = tri[rm.faces_kept(tri)] * 1e-3
     return [(cen[k], va[k], n[k], np.unique(tri[k].reshape(-1, 3), axis=0))

@@ -36,8 +36,8 @@ def to_coefficients(raw, R, ref):
 
 @nb.njit(parallel=True, cache=True)
 def newtonian_sums(n, G, V, cpm):
-    """sum_f cpm_f max(u_f, 0)^2 G_f per direction (D, 6); ``cpm`` (F,) the per-face Cp_max factor (ones for a
-    Cp_max common to the faces, scaled afterwards)."""
+    """sum_f cpm_f max(u_f, 0)^2 G_f per direction (D, 6); ``cpm`` (F,) the per-face Cp Max Factor (the stagnation
+    Cp_max multiplies the sums afterwards)."""
     out = np.zeros((V.shape[0], 6))
     for d in nb.prange(V.shape[0]):
         acc = np.zeros(6)
@@ -79,9 +79,9 @@ def _law_cp(u, tab, ul, cpl, cpm, m):
 
 
 @nb.njit(parallel=True, cache=True)
-def law_sums(n, G, V, d_of, tabs, ul, cpl, cpm_cond, cpm_face, field, m_of, m):
+def law_sums(n, G, V, d_of, tabs, ul, cpl, cpm_cond, cpm_face, m_of, m):
     """sum_f Cp_f G_f per condition (k, 6): condition q at direction ``d_of[q]`` and Mach index ``m_of[q]``. Cp_max
-    is ``cpm_face[f]`` with ``field``, else ``cpm_cond[q]``."""
+    is ``cpm_cond[q] cpm_face[f]`` (stagnation value times the face's factor)."""
     k = d_of.shape[0]
     out = np.zeros((k, 6))
     for q in nb.prange(k):
@@ -91,7 +91,7 @@ def law_sums(n, G, V, d_of, tabs, ul, cpl, cpm_cond, cpm_face, field, m_of, m):
         for f in range(n.shape[0]):
             u = -(n[f, 0] * V[d, 0] + n[f, 1] * V[d, 1] + n[f, 2] * V[d, 2])
             u = min(max(u, -1.0), 1.0)
-            cp = _law_cp(u, tab, ul[j], cpl[j], cpm_face[f] if field else cpm_cond[q], m)
+            cp = _law_cp(u, tab, ul[j], cpl[j], cpm_cond[q] * cpm_face[f], m)
             for c in range(6):
                 acc[c] += cp * G[f, c]
         out[q] = acc
@@ -125,7 +125,7 @@ def _stretch(m, ratio):
 
 
 @nb.njit(parallel=True, cache=True)
-def friction_sums(n, c, arm, area, V, d_of, front, mach, cpm_cond, cpm_face, field, inviscid, start, T, P,
+def friction_sums(n, c, arm, area, V, d_of, front, mach, cpm_cond, cpm_face, inviscid, start, T, P,
                   transition, wall_t, gamma):
     """Skin-friction sums per flight condition (rows (R, 6)): sum_f cf_f A_f [t_f, arm_f x t_f], cf on q_inf, t_f the
     freestream projected on the face. Inviscid condition q (direction ``d_of[q]``, Mach ``mach[q]``) has the rows
@@ -156,7 +156,7 @@ def friction_sums(n, c, arm, area, V, d_of, front, mach, cpm_cond, cpm_face, fie
                 attached = 1.0 - t * t * (3.0 - 2.0 * t)
                 if attached <= 0.0:
                     continue
-            cp = (cpm_face[f] if field else cpm_cond[q]) * u * u if inviscid and u > 0.0 else 0.0
+            cp = cpm_cond[q] * cpm_face[f] * u * u if inviscid and u > 0.0 else 0.0
             p_ratio = 1.0 + 0.5 * gamma * m2 * cp
             edge_m2 = max(((min(max(p_ratio / pitot, 1e-12), 1.0)) ** (-(gamma - 1.0) / gamma) - 1.0) / hg, 0.0)
             if edge_m2 <= 0.0:

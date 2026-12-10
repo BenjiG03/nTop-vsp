@@ -37,11 +37,11 @@ def working_set_gb(pid):
         k32.CloseHandle(wintypes.HANDLE(handle))
 
 
-def run_notebook(notebook, inputs, base, meta=None, env=None, timeout=900, settle=6):
+def run_notebook(notebook, inputs, base, meta=None, env=None, timeout=900, settle=6, args=(), cwd=None):
     """Run ``notebook`` with its inputs set from ``inputs`` (ntopcl -j entries), writing ``base.input.json``,
     ``base.output.json`` and ``base.log``. ntopcl runs at low priority on ``MAX_THREADS`` threads; it is stopped
     above ``MEMORY_CAP_GB``, at ``timeout`` seconds, or once its output stops growing (it may not exit after Run
-    Command blocks). Returns (log text, seconds)."""
+    Command blocks). ``args``: more ntopcl options; ``cwd``: its working folder. Returns (log text, seconds)."""
     jpath, out, log_path = (f"{base}.{e}" for e in ("input.json", "output.json", "log"))
     with open(jpath, "w") as f:
         json.dump({**(meta or {}), "inputs": inputs}, f, indent=1)
@@ -49,8 +49,8 @@ def run_notebook(notebook, inputs, base, meta=None, env=None, timeout=900, settl
         os.remove(out)
     t0 = time.time()
     with open(log_path, "w", encoding="utf-8", errors="replace") as logf:
-        cmd = [NTOPCL, "--trustnotebook", "-v", "2", "-m", str(MAX_THREADS), "-j", jpath, "-o", out, notebook]
-        p = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT, env=env,
+        cmd = [NTOPCL, "--trustnotebook", "-v", "2", "-m", str(MAX_THREADS), *args, "-j", jpath, "-o", out, notebook]
+        p = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT, env=env, cwd=cwd,
                              creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         last, stable = -1, 0
         while p.poll() is None and time.time() - t0 < timeout:

@@ -54,7 +54,7 @@ def _frame(s):
 
 
 class Method:
-    """One contribution's exported pressures: faces (m, m^2), body axes, flight condition, Mach range, scale."""
+    """One contribution's exported Cp: faces (m, m^2, unit normals), body axes, flight condition, Mach range, scale."""
 
     def __init__(self, c):
         self.name = c.get("name", "") or c.get("kind", "")
@@ -63,9 +63,9 @@ class Method:
         self.scale = float(c.get("scale", 1.0))
         faces = pressure.read_faces(self.base)
         if faces is None:
-            raise DriverError(f"{self.name}: {pressure.faces_path(self.base)} not found: switch on Export Pressures "
-                              "(VSPAERO: Centroids) in its analysis and run it again")
-        self.centroids, self.vector_areas, self.components = faces
+            raise DriverError(f"{self.name}: {pressure.faces_path(self.base)} not found or from an older run: switch "
+                              "on Export Pressures (VSPAERO: Centroids) in its analysis and run it again")
+        self.centroids, self.vector_areas, self.unit_normals, self.components = faces
         s = Settings(self.base + ".ntvsp.settings.txt")
         self.flight = Flight(s.text("flight"))
         self.R = _frame(s)
@@ -79,12 +79,12 @@ class Method:
             got = pressure.read(self.base, row.Case, len(self.centroids))
             if got is None:
                 continue
-            points, p = got
-            if len(p) < len(self.centroids) or np.abs(points - self.centroids).max() > 1e-6 * (
+            points, cp = got
+            if len(cp) < len(self.centroids) or np.abs(points - self.centroids).max() > 1e-6 * (
                     1.0 + np.abs(self.centroids).max()):
                 raise DriverError(f"{pressure.path(self.base, row.Case)} does not list the faces of "
                                   f"{pressure.faces_path(self.base)}: run {self.name} again")
-            return self.scale * (p - row.Pressure) / row.Dynamic_Pressure
+            return self.scale * cp
         return None
 
 
@@ -99,7 +99,8 @@ class Surface:
         self.centroids, self.S, self.components = first.centroids, first.vector_areas, first.components
         self.R, self.ref = first.R, first.flight.ref
         self.area = np.linalg.norm(self.S, axis=1)
-        self.normals = (self.S / self.area[:, None]) @ self.R
+        self.unit_normals = first.unit_normals
+        self.normals = self.unit_normals @ self.R  # the method's own (the Body's, or the faces')
         x = self.centroids @ self.R[:, 0]
         self.length = float(np.ptp(x)) or 1.0
         self.x_frac = np.zeros(len(x))
@@ -162,10 +163,11 @@ def reference_table(path, aliases, unit):
              t["Cp"][at.ravel() == i]) for i, u in enumerate(unique)]
 
 
-def significant(loads, tol=1e-6):
-    """Load coefficients whose reference is more than round-off: above ``tol`` x the largest reference load."""
+def significant(loads, names=LOADS, tol=1e-6):
+    """Load coefficients (``names``) whose reference is more than round-off: above ``tol`` x the largest reference
+    load."""
     ref = np.abs([x["reference"] for x in loads])
-    return [c for j, c in enumerate(LOADS) if ref[:, j].max() > tol * ref.max()]
+    return [c for j, c in enumerate(names) if ref[:, j].max() > tol * ref.max()]
 
 
 def evaluate(kind, model, values, loc, params=None):

@@ -3,12 +3,13 @@ pressure readers, through ntopcl (see conftest.py)."""
 from __future__ import annotations
 
 import csv
+import os
 
 import numpy as np
 import pytest
 
 from analytic import cone, cp, cp_max_rayleigh, oblique_shock_cp, prandtl_meyer_cp
-from cases import ALPHAS, MACHS, PLATE, SPHERE_R, SREF, USER_CP_MAX
+from cases import ALPHAS, CP_MAX_FACTOR, FACTOR_CASE, MACHS, PLATE, SPHERE_R, SREF
 
 pytestmark = pytest.mark.e2e
 
@@ -37,7 +38,7 @@ EDGE = THICK * SPAN / SREF
 @pytest.mark.parametrize("table, cp_max", [
     ("si_sphere_classical", lambda m: 2.0),
     ("mesh_sphere_modified", cp_max_rayleigh),
-    ("mesh_sphere_user", lambda m: USER_CP_MAX),
+    (FACTOR_CASE, lambda m: CP_MAX_FACTOR * 2.0),
 ], indirect=["table"])
 def test_sphere_drag(table, cp_max):
     for r in by_condition(table):
@@ -74,15 +75,15 @@ def test_plate_tangent_wedge(table):
         assert r["CN"] == pytest.approx(expected, rel=1e-2, abs=1e-4), f"Mach {r['Mach']} alpha {r['AoA']}"
 
 
-def test_cp_max_file_only_for_user_defined(results):
-    files = results["_files"]
-    assert "mesh_sphere_user.ntvsp.mesh_cp_max.csv" in files
-    for case in ("mesh_sphere_modified", "mesh_plate_classical", "tw_plate"):
-        assert f"{case}.ntvsp.coefficients.csv" in files, case
-        assert f"{case}.ntvsp.mesh_cp_max.csv" not in files, case
+def test_cp_max_factor_at_the_faces(results):
+    """nTop evaluates the Cp Max Factor at every face: the default 1, or the case's own."""
+    from conftest import WORK
+    for case in ("mesh_sphere_modified", "mesh_plate_classical", "tw_plate", FACTOR_CASE):
+        v = np.loadtxt(os.path.join(WORK, f"{case}.ntvsp.mesh_cp_max_factor.csv"), delimiter=",")
+        assert np.allclose(v[:, 3], CP_MAX_FACTOR if case == FACTOR_CASE else 1.0), case
 
 
-@pytest.mark.parametrize("case", ["si_sphere_classical", "mesh_sphere_modified", "mesh_sphere_user",
+@pytest.mark.parametrize("case", ["si_sphere_classical", "mesh_sphere_modified", FACTOR_CASE,
                                   "mesh_plate_classical", "tw_plate", "tw_cone", "mesh_sphere_export", "se_diamond",
                                   "se_cone", "on_mesh_sphere_modified"])
 def test_aero_database_matches_table(results, case):
@@ -135,27 +136,27 @@ def _point_map(path):
 
 
 def test_pressure_export_newtonian_sphere(results):
-    """Local Inclination on Model (Modified Newtonian) with Export Pressures: every face centroid of every flight condition case carries
-    p = p_inf + q Cp_max max(-n.V, 0)^2, n the sphere's radial normal."""
+    """Local Inclination on Model (Modified Newtonian) with Export Pressures: every face centroid of every flight
+    condition case carries Cp = Cp_max max(-n.V, 0)^2, n the sphere's radial normal."""
     from conftest import WORK
     flight = _flight_rows()
     assert set(flight) == set(range(1, len(MACHS) * len(ALPHAS) + 1))
     for case, row in flight.items():
-        name = f"mesh_sphere_export.ntvsp.pressure.{case}.csv"
+        name = f"mesh_sphere_export.ntvsp.cp.{case}.csv"
         assert name in results["_files"], name
         a = np.radians(row["AoA"])
         v = (np.cos(a), 0.0, np.sin(a))
         cp_max = cp_max_rayleigh(row["Mach"])
         worst = 0.0
-        for x, y, z, p in _point_map(f"{WORK}/{name}"):
+        for x, y, z, c in _point_map(f"{WORK}/{name}"):
             r = np.sqrt(x * x + y * y + z * z)
             sine = max(-(x * v[0] + y * v[1] + z * v[2]) / r, 0.0)
-            worst = max(worst, abs(p - (row["Pressure"] + row["Dynamic_Pressure"] * cp_max * sine * sine)))
-        assert worst < 1e-5 * row["Dynamic_Pressure"], f"case {case}: off by {worst:.3g} Pa"
+            worst = max(worst, abs(c - cp_max * sine * sine))
+        assert worst < 1e-5, f"case {case}: Cp off by {worst:.3g}"
 
 
-def test_pressure_files_only_when_exported(results):
-    exported = {f.split(".ntvsp.")[0] for f in results["_files"] if ".ntvsp.pressure" in f}
+def test_cp_files_only_when_exported(results):
+    exported = {f.split(".ntvsp.")[0] for f in results["_files"] if ".ntvsp.cp." in f or ".ntvsp.cp_jump." in f}
     assert exported == {"mesh_sphere_export", "se_diamond", "fake", "cp_fit_applied"}
 
 
@@ -173,22 +174,25 @@ def _reads(results):
 
 
 def test_surface_pressure_reader(results):
+    """Surface Pressure (VSP): p_inf + q Cp of the exported Cp, with the case's flight condition row."""
     from cases import READ_CASE, READ_ROWS
     from conftest import WORK
-    rows = _point_map(f"{WORK}/{READ_CASE[0]}.ntvsp.pressure.{READ_CASE[1]}.csv")
+    rows = _point_map(f"{WORK}/{READ_CASE[0]}.ntvsp.cp.{READ_CASE[1]}.csv")
+    row = _flight_rows()[READ_CASE[1]]
     got = _reads(results)[0]
     n = len(READ_ROWS)
     for k, i in enumerate(READ_ROWS):
-        assert got[k] == pytest.approx(rows[i][3], rel=1e-8)
+        assert got[k] == pytest.approx(row["Pressure"] + row["Dynamic_Pressure"] * rows[i][3], rel=1e-8)
         assert got[n + k] == pytest.approx(list(rows[i][:3]), abs=1e-9)
 
 
 def test_surface_pressure_jump_reader(results):
     from cases import FAKE_JUMP, REFERENCE_PRESSURE
+    q = _flight_rows()[1]["Dynamic_Pressure"]
     got = _reads(results)[1]
     n = len(FAKE_JUMP)
-    for k, (x, y, z, dp) in enumerate(FAKE_JUMP):
-        assert got[k] == pytest.approx(REFERENCE_PRESSURE + dp)
+    for k, (x, y, z, dcp) in enumerate(FAKE_JUMP):
+        assert got[k] == pytest.approx(REFERENCE_PRESSURE + q * dcp)
         assert got[n + k] == pytest.approx([x, y, z], abs=1e-12)
 
 
@@ -205,13 +209,12 @@ def test_newtonian_pressure_field(results):
 
 
 def test_surface_cp_reader(results):
-    """Surface Cp (VSP): (p - p_inf) / q of the exported pressures, with the case's flight condition row."""
+    """Surface Cp (VSP): the exported Cp as it is."""
     from cases import READ_CASE, READ_ROWS
     from conftest import WORK
-    rows = _point_map(f"{WORK}/{READ_CASE[0]}.ntvsp.pressure.{READ_CASE[1]}.csv")
-    row = _flight_rows()[READ_CASE[1]]
+    rows = _point_map(f"{WORK}/{READ_CASE[0]}.ntvsp.cp.{READ_CASE[1]}.csv")
     got = _reads(results)[3]
     n = len(READ_ROWS)
     for k, i in enumerate(READ_ROWS):
-        assert got[k] == pytest.approx((rows[i][3] - row["Pressure"]) / row["Dynamic_Pressure"], rel=1e-8, abs=1e-10)
+        assert got[k] == pytest.approx(rows[i][3], rel=1e-8, abs=1e-10)
         assert got[n + k] == pytest.approx(list(rows[i][:3]), abs=1e-9)

@@ -68,6 +68,15 @@ def prandtl_meyer_cp(mach, turn, g=GAMMA):
     return 2.0 / (g * mach**2) * (ratio - 1.0)
 
 
+def sphere_loads_reference(path, factor, radius, sref, machs, alphas):
+    """A sphere's CD table: factor x Modified Newtonian's 0.5 Cp_max pi r^2 / Sref."""
+    with open(path, "w") as f:
+        f.write("Mach,AoA,CD\n")
+        for m in machs:
+            for a in alphas:
+                f.write(f"{m!r},{a!r},{factor * 0.5 * cp_max_rayleigh(m) * np.pi * radius ** 2 / sref!r}\n")
+
+
 def plate_reference(path, weights, grid, planform, edge):
     """A reference table for the plate: CN = w_wedge (shock - expansion) + w_newtonian 2 sin^2(alpha) over the
     planform, CA = 2 cos^2(alpha) over the edge; columns M, alpha_rad, Axial, Normal."""

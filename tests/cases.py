@@ -18,10 +18,11 @@ DIAMOND_EXACT = ((3.0, 0.0), (8.0, 0.0), (8.0, 10.0))  # (Mach, alpha) below the
 # the OpenVSP model of each body: (file, Components index (all, wings, bodies), Body given (else face normals))
 ON_MODEL = {"sphere": (SPHERE_MODEL, 0, True), "plate": (MODEL, 1, False), "cone": (MODEL, 2, True),
             "diamond": (DIAMOND_MODEL, 0, False)}
-USER_CP_MAX = 1.5
+FACTOR_CASE, CP_MAX_FACTOR = "mesh_sphere_factor", 0.8  # the one case given a Cp Max Factor
 MESH_TOLERANCE = 0.002  # m, Mesh from Implicit Body for Local Inclination on Mesh
 CP_TABLE = "sphere_cfd.csv"  # Cp Fit's reference: CP_WEIGHTS[0] x modified Newtonian + CP_WEIGHTS[1]
 CP_WEIGHTS = (0.9, 0.03)
+SPHERE_LOADS = ("sphere_loads.csv", 0.9)  # Cp Max Calibration on loads: CD = factor x Newtonian's, columns Mach, AoA, CD
 SPHERE_EXTENT = (("Model.X_Min", -SPHERE_R), ("Model.Length", 2 * SPHERE_R))  # Cp Max Calibration's x/L frame (m)
 CP_ALIASES = ("Mach = M; AoA = alpha", "x = x_mm; y = y_mm; z = z_mm; Cp = cp")
 DEG = np.radians(1.0)
@@ -33,7 +34,7 @@ CASES = (
     ("mesh_sphere_modified", "mesh", "sphere", 0, {}),
     ("on_mesh_sphere_modified", "on_mesh", "sphere", 0, {}),
     ("mesh_sphere_export", "mesh", "sphere", 0, {"Export Pressures": 1}),
-    ("mesh_sphere_user", "mesh", "sphere", 2, {}),
+    ("mesh_sphere_factor", "mesh", "sphere", 1, {}),
     ("mesh_plate_classical", "mesh", "plate", 1, {}),
     ("tw_plate", "mesh", "plate", 0, {"Method": 1}),
     ("tw_cone", "mesh", "cone", 0, {"Method": 2}),
@@ -49,7 +50,7 @@ TRANSITION_RE = 5e5  # the default Transition Reynolds Number
 PLOT_DATABASE, CENTER_DATABASE = "db_tw_plate", "db_tw_cone"
 READ_CASE = ("mesh_sphere_export", 2)
 READ_ROWS = (0, 1, 2)
-FAKE_JUMP = ((0.0, 0.0, 0.0, 0.0), (0.01, 0.0, 0.0, 100.0), (0.0, 0.02, 0.0, -50.0))  # x, y, z (m), Delta p (Pa)
+FAKE_JUMP = ((0.0, 0.0, 0.0, 0.0), (0.01, 0.0, 0.0, 0.1), (0.0, 0.02, 0.0, -0.05))  # x, y, z (m), Delta Cp
 REFERENCE_PRESSURE = 1000.0  # Pa
 FIELD_CASE = 2  # Mach 3, alpha 10
 FIELD_POINTS_MM = ((-50.0, 0.0, 0.0), (0.0, 0.0, -50.0), (0.0, 0.0, 50.0), (0.0, -50.0, 0.0))

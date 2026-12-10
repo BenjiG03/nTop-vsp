@@ -13,6 +13,7 @@ from vsp_ntop import cpfit as cf
 from vsp_ntop import pressure
 from vsp_ntop.geometry import wind_axes
 from vsp_ntop import run_apply_cp_fit, run_cp_fit
+from vsp_ntop.run_local_inclination import cp_max
 
 CONDS = [(m, a) for m in (3.0, 5.0) for a in (0.0, 8.0)]
 P, Q = 1.0e5, 5.0e5
@@ -53,9 +54,9 @@ def write_flight(base):
 def write_method(base, flight, c, S, cp_of):
     with open(base + ".ntvsp.settings.txt", "w") as f:
         f.write(f"flight = {flight}\naft_x = 1\naft_y = 0\naft_z = 0\nup_x = 0\nup_y = 0\nup_z = 1\n")
-    pressure.write_faces(base, c, S, ["Body"] * len(c))
+    pressure.write_faces(base, c, S, S / np.linalg.norm(S, axis=1)[:, None], ["Body"] * len(c))
     for i, (m, a) in enumerate(CONDS):
-        pressure.write(base, i + 1, c, P + Q * cp_of(c, S, m, a))
+        pressure.write(base, i + 1, c, cp_of(c, S, m, a))
 
 
 def reference(c, S, mach, alpha):
@@ -146,12 +147,12 @@ def test_apply_reproduces_the_loads(work):
         for c in ("CA", "CN", "Cm"):
             assert getattr(row, c) == pytest.approx(ref.loc[(row.Mach, row.AoA), c], abs=1e-6)
     c, _ = spheroid(*SHAPES["A"])
-    pts, p = pressure.read(str(work / "applied"), 2, len(c))
-    assert np.allclose((p - P) / Q, reference(c, _, 3.0, 8.0), atol=1e-6)
+    pts, cp = pressure.read(str(work / "applied"), 2, len(c))
+    assert np.allclose(cp, reference(c, _, 3.0, 8.0), atol=1e-6)
     assert os.path.isfile(pressure.faces_path(str(work / "applied")))
 
 
-# --- Cp Max Calibration: the reference is Newtonian with Cp_max = 1.6 + 0.1 P + 0.2 x/L windward
+# --- Cp Max Calibration: the reference is Newtonian with Cp Max Factor 0.9 + 0.05 P + 0.1 x/L on the pitot Cp_max
 
 CP_MAX_P = {"A": 1.0, "B": 3.0}
 
@@ -160,7 +161,7 @@ def cp_max_reference(c, S, mach, alpha, p, a):
     n = S / np.linalg.norm(S, axis=1)[:, None]
     sin_d = np.maximum(-(n @ wind_axes(alpha, 0.0)[0]), 0.0)
     u = (c[:, 0] + a) / (2 * a)
-    return (1.6 + 0.1 * p + 0.2 * u) * sin_d**2
+    return (0.9 + 0.05 * p + 0.1 * u) * cp_max(mach, "modified") * sin_d**2
 
 
 def cp_max_lines(name, p, a):
@@ -186,11 +187,51 @@ def test_cp_max_calibration(work):
     r = json.load(open(work / "cpmax.ntvsp.cp_max_recipe.json"))
     assert r["errors"]["Cp"]["cross_validated"]["rmse"] < 1e-9
     assert r["errors"]["CN"]["fit"]["rmse"] < 1e-9 < r["errors"]["CN"]["method: newt"]["rmse"]
-    assert os.path.isfile(work / "cpmax_charts" / "Cp_max_fields.png")
+    assert r["stagnation"] == "modified"
+    assert os.path.isfile(work / "cpmax_charts" / "Cp_max_factors.png")
+    assert os.path.isfile(work / "cpmax_charts" / "parity.png")
     a = 0.45
     (work / "cpmax_apply.txt").write_text(f"work_dir = {work}\ncase = cpmax_applied\nrecipe = "
                                           f"{work / 'cpmax.ntvsp.cp_max_recipe.json'}\n" + cp_max_lines("new", 2.0, a))
     run_apply_cp_max.main(str(work / "cpmax_apply.txt"))
-    f = pd.read_csv(work / "cpmax_applied.ntvsp.cp_max_field.csv").iloc[0]
+    f = pd.read_csv(work / "cpmax_applied.ntvsp.cp_max_factor.csv").iloc[0]
     assert [f.X_Min, f.Length] == pytest.approx([-a, 2 * a])
-    assert [f.C0, f.C1, f.C2] == pytest.approx([1.8, 0.2, 0.0], abs=1e-9)
+    assert [f.C0, f.C1, f.C2] == pytest.approx([1.0, 0.1, 0.0], abs=1e-9)
+
+
+def test_cp_max_calibration_on_loads(work):
+    """Fit To Forces and Moments: reference CL, CD, Cm of the same Newtonian law, integrated by hand, give back the
+    factor."""
+    from vsp_ntop import reference, run_apply_cp_max, run_cp_max_fit
+    sref, cref = 0.0314, 0.2  # write_flight's
+    text = (f"work_dir = {work}\ncase = cpmax_loads\nfit_to = loads\ncoefficients = CL;CD;Cm\nmodel = linear\n"
+            "basis = 1;x/L\nregression = least_squares\nvalidation = points\nparameters = P\n")
+    for name, (a, b) in SHAPES.items():
+        c, S = spheroid(a, b)
+        data = {k: [] for k in ("Mach", "AoA", "Beta", "CL", "CD", "Cm")}
+        for m, al in CONDS:
+            cp = cp_max_reference(c, S, m, al, CP_MAX_P[name], a)
+            force = -(cp @ S) / sref
+            t = np.radians(al)
+            data["Mach"].append(m), data["AoA"].append(al), data["Beta"].append(0.0)
+            data["CD"].append(force @ [np.cos(t), 0.0, np.sin(t)])
+            data["CL"].append(force @ [-np.sin(t), 0.0, np.cos(t)])
+            data["Cm"].append(-(cp @ np.cross(c, S))[1] / (sref * cref))
+        base = str(work / f"{name}_loads_ref")
+        reference.write(base, {k: np.array(v) for k, v in data.items()}, ["CL", "CD", "Cm"],
+                        (sref, cref, cref, (0.0, 0.0, 0.0)), "test")
+        text += cp_max_lines(name, CP_MAX_P[name], a) + f"case.reference = {base}\n" + contributions(work, name)
+    (work / "cpmax_loads.txt").write_text(text)
+    run_cp_max_fit.main(str(work / "cpmax_loads.txt"))
+    r = json.load(open(work / "cpmax_loads.ntvsp.cp_max_recipe.json"))
+    assert r["fit_to"] == "loads" and set(r["errors"]) == {"CL", "CD", "Cm"}
+    for e in r["errors"].values():
+        assert e["fit"]["rmse"] < 1e-9 < e["method: Newtonian"]["rmse"]
+    assert os.path.isfile(work / "cpmax_loads_charts" / "loads_parity.png")
+    a = 0.45
+    (work / "cpmax_loads_apply.txt").write_text(
+        f"work_dir = {work}\ncase = cpmax_loads_applied\nrecipe = {work / 'cpmax_loads.ntvsp.cp_max_recipe.json'}\n"
+        + cp_max_lines("new", 2.0, a))
+    run_apply_cp_max.main(str(work / "cpmax_loads_apply.txt"))
+    f = pd.read_csv(work / "cpmax_loads_applied.ntvsp.cp_max_factor.csv").iloc[0]
+    assert [f.C0, f.C1, f.C2] == pytest.approx([1.0, 0.1, 0.0], abs=1e-9)

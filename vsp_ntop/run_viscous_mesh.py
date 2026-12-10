@@ -32,7 +32,7 @@ def upstream(vertices, V, chunk=32):
     return np.concatenate([(vertices @ V[i:i + chunk].T).min(axis=0) for i in range(0, len(V), chunk)])
 
 
-def friction(centroids, vector_areas, normals, vertices, cp_max_field, conds, mode, inviscid, axes, ref,
+def friction(centroids, vector_areas, normals, vertices, cp_max_factor, conds, mode, inviscid, axes, ref,
              transition, wall_t=0.0):
     """DataFrame of HEADER, one row per condition (``conds``: flight condition rows with Mach, Altitude, AoA, Beta,
     Temperature, Pressure). ``wall_t`` <= 0: adiabatic wall. Lengths in metres."""
@@ -44,11 +44,10 @@ def friction(centroids, vector_areas, normals, vertices, cp_max_field, conds, mo
     start = np.searchsorted(group[order], np.arange(len(first) + 1))
     V, d_of = mk.directions(first, R)
     machs = first["Mach"].to_numpy(float)
-    field = mode == "user"
-    cpm_face = np.asarray(cp_max_field, float) if field else np.ones(len(normals))
-    cpm_cond = np.array([1.0 if field else cp_max(m, mode, GAMMA) for m in machs])
+    cpm_face = np.ones(len(normals)) if cp_max_factor is None else np.asarray(cp_max_factor, float)
+    cpm_cond = np.array([cp_max(m, mode, GAMMA) for m in machs])
     raw = mk.friction_sums(normals, centroids, centroids - centre, np.linalg.norm(vector_areas, axis=1), V, d_of,
-                           upstream(vertices, V), machs, cpm_cond, cpm_face, field, inviscid == "newtonian", start,
+                           upstream(vertices, V), machs, cpm_cond, cpm_face, inviscid == "newtonian", start,
                            conds["Temperature"].to_numpy(float)[order], conds["Pressure"].to_numpy(float)[order],
                            float(transition), float(wall_t), GAMMA)
     c6 = np.empty_like(raw)
@@ -82,10 +81,7 @@ def main(settings_path):
     wall_t = s.real("wall_temperature") if wall == "fixed" else 0.0
     if wall == "fixed" and wall_t <= 0.0:
         raise DriverError(f"Wall Temperature {wall_t:g} K: give a positive temperature")
-    stale = base + ".ntvsp.mesh_cp_max.csv"
-    if mode != "user" and os.path.isfile(stale):
-        os.remove(stale)
-    centroids, vector_areas, normals, cp_max_field, parts = model_mesh(s, base, mode == "user", log)
+    centroids, vector_areas, normals, factor, parts = model_mesh(s, base, log)
     tri = read_stl(base + ".ntvsp.mesh.stl")
     tri = tri[faces_kept(tri)] * MM
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
@@ -99,7 +95,7 @@ def main(settings_path):
     for p in range(parts.max() + 1):  # each component's running lengths start at its own most upstream point
         k = parts == p
         one = friction(centroids[k], vector_areas[k], normals[k], np.unique(tri[k].reshape(-1, 3), axis=0),
-                       None if cp_max_field is None else cp_max_field[k], conds, mode, inviscid, axes, fl.ref,
+                       factor[k], conds, mode, inviscid, axes, fl.ref,
                        LAYERS[layer](s), wall_t)
         if out is None:
             out = one

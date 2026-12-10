@@ -7,7 +7,7 @@
     GEOMETRY_DOE_SET=2 ...                                           # set 2: runs/geometry_doe_2, results/su2_2.json
 
 Mesh as the trapezoid study (3 mm tolerance and wall edge, graded at 0.3 to 100 mm, 20 deg far-field cone), its
-start radius and offset scaled with d / 54 mm; a failed mesh retries finer (RETRIES). The body runs on past the base
+start radius and offset scaled with d / 54 mm; new meshes fillet the fins (RETRIES). The body runs on past the base
 to a closed tail; forces from x < L only.
 Fin faces lie outside the body's own field. SU2: second-order HLLC, 300 iterations, 14 ranks at below-normal priority
 (the round rocket's settings). Coefficients on Sref = pi d^2 / 4, moments about the nose tip over d: Cm nose-up, Cl
@@ -65,16 +65,17 @@ def tag(v):
     return f"{v.name}_t3_h3"
 
 
-def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, growth=1.2, fin_ratio=0.6):
-    """The nTop CFD mesh, exported as Fluent .msh; returns True when written."""
-    path = os.path.join(CFD, tag(v) + ".msh")
-    if os.path.exists(path):
-        return True
+def surface(g, v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, growth=1.2, fin_ratio=0.6,
+            fillet_mm=0.0):
+    """The fluid domain's remeshed boundary, its edge-length field and the vehicle solid (fins filleted to the body
+    with ``fillet_mm`` > 0)."""
     k = v.diameter / 54.0
-    g = Graph()
     body = vh.body(g, v, cfd=True)
     fins = vh.fins(g, v)
-    solid = rk.boolean(g, "union", [body] + fins, "Vehicle")
+    if fillet_mm:
+        solid = vh.fillet(g, body, rk.boolean(g, "union", fins, "Fin Set", top=False), v, fillet_mm)
+    else:
+        solid = rk.boolean(g, "union", [body] + fins, "Vehicle")
     x0, x1 = -40.0 * k, v.cfd_tail[1] + 60.0 * k
     r0 = 40.0 * k
     r1 = r0 + (x1 - x0) * math.tan(math.radians(half_angle))
@@ -95,6 +96,17 @@ def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, gr
         "mesh", [surface, edge, g.enum("surface_mesh_shape_enum", 0), g.real(0.35, A), g.real(growth), g.real(0.14, A),
                  g.real(0.1 * edge_mm * MM, L), g.real(0.0, L), g.real(0.0, L), g.integer(ntopcl.MAX_THREADS)],
         "Remeshed Surface")
+    return remesh, edge, solid
+
+
+def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, growth=1.2, fin_ratio=0.6,
+         fillet_mm=0.0):
+    """The nTop CFD mesh, exported as Fluent .msh, its settings in <tag>.mesh.json; returns True when written."""
+    path = os.path.join(CFD, tag(v) + ".msh")
+    if os.path.exists(path):
+        return True
+    g = Graph()
+    remesh, edge, solid = surface(g, v, tol_mm, edge_mm, half_angle, far_mm, rate, growth, fin_ratio, fillet_mm)
     volume = g.block("vki_volume_mesh<mesh,real_field,real,list<point>>[1.2.0]", "volume_mesh",
                      [remesh, edge, g.real(growth), NONE], "Volume Mesh")
     fe = g.block("fe_volume_mesh<volume_mesh,geometric_order_enum>", "fe_mesh",
@@ -112,19 +124,24 @@ def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, gr
     save_host(g, [], nb, output=out, output_type="fe_mesh_file_data")
     log, dt = run_capped(nb, os.path.join(CFD, tag(v) + ".log"), path)
     ok = os.path.exists(path) and os.path.getsize(path) > 0
-    print(f"{v.name}: mesh {'written' if ok else 'FAILED'} ({dt:.0f} s)", flush=True)
+    print(f"{v.name}: mesh {'written' if ok else 'FAILED'} ({dt:.0f} s, edge {edge_mm:g}, fillet {fillet_mm:g} mm)",
+          flush=True)
+    if ok:
+        json.dump({"tol_mm": tol_mm, "edge_mm": edge_mm, "fillet_mm": fillet_mm}, open(path[:-4] + ".mesh.json", "w"))
     if not ok:
         print("\n".join(l[:240] for l in log.splitlines() if "[E]" in l)[:1500], flush=True)
     return ok
 
 
-RETRIES = ((3.0, 3.0), (3.0, 2.6), (3.0, 3.4))  # (tolerance, wall edge) mm; a finer tolerance passes the memory cap
+# (tolerance, wall edge, fin fillet) mm. The fillet (vehicles.fillet, at most k / 4 = 0.75 mm deep) closes the sliver
+# the remesher tears where a sharp fin leading edge meets the body; a finer tolerance passes the memory cap.
+RETRIES = ((3.0, 3.0, 3.0), (3.0, 2.6, 3.0), (3.0, 3.4, 3.0))
 
 
 def mesh_retry(v):
     """mesh() at each RETRIES setting until one writes."""
-    for tol, edge in RETRIES:
-        if mesh(v, tol_mm=tol, edge_mm=edge):
+    for tol, edge, fillet in RETRIES:
+        if mesh(v, tol_mm=tol, edge_mm=edge, fillet_mm=fillet):
             return True
     return False
 
@@ -191,6 +208,8 @@ def summarize(v, mach, alpha, npz):
         ch = np.cross(arm[m], np.column_stack([fx[m], fy[m], fz[m]])) @ e / v.diameter
         out["fins"].append({"phi": p, "delta": delta, **coeffs(m), "Ch": float(ch.sum())})
     out["x_cp_mm"] = -out["Cm"] * v.diameter / out["CN"] if abs(out["CN"]) > 1e-6 else None
+    settings = os.path.join(CFD, tag(v) + ".mesh.json")
+    out["mesh"] = json.load(open(settings)) if os.path.exists(settings) else {"tol_mm": 3.0, "edge_mm": 3.0, "fillet_mm": 0.0}
     out.update(base.history(d))
     return out
 

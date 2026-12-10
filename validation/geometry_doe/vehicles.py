@@ -277,6 +277,24 @@ def fins(g, v, inner_fraction=None):
     return out
 
 
+def fillet(g, a, b, v, k_mm):
+    """Smooth union of implicits ``a`` and ``b``: min(a, b) - max(k - |a - b|, 0)^2 / 4k, a fillet at most k / 4 deep
+    where they meet (built from field arithmetic; exact min farther than k from the junction)."""
+    def blk(func, args, name=None):
+        return g.block(func, "real_field", args, name, top=False)
+    k = k_mm * 1e-3
+    gap = blk("abs<real_field>", [blk("add<real_field,real_field>", [a, blk("multiply<real_field,real_field>",
+                                                                           [g.real(-1.0), b])])])
+    q = blk("add<real_field,real_field>", [g.real(k, rk.LENGTH), blk("multiply<real_field,real_field>", [g.real(-1.0), gap])])
+    pos = blk("multiply<real_field,real_field>", [g.real(0.5), blk("add<real_field,real_field>", [q, blk("abs<real_field>", [q])])])
+    cut = blk("multiply<real_field,real_field>", [pos, blk("multiply<real_field,real_field>", [pos, g.real(-0.25 / k, {"length": -1})])])
+    field = blk("add<real_field,real_field>", [blk("min<real_field,real_field>", [a, b]), cut])
+    end, reach = v.cfd_tail[1] + 5.0, 2.0 * v.diameter + v.fin_span + 10.0
+    box = g.block("create_bounding_box<point,point>", "bounding_box",
+                  [g.point(-5.0, -reach, -reach), g.point(end, reach, reach)], top=False)
+    return g.block("set_bounding_box<real_field,bounding_box>[1.1.0]", "implicit", [field, box], "Vehicle")
+
+
 def quantities(v):
     """Dimensionless geometry for the meta model (Sref = pi d^2 / 4, d the equal-area diameter)."""
     edges, _ = v.edges()

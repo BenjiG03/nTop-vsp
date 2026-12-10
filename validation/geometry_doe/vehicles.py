@@ -367,16 +367,22 @@ def plot(vs, path=os.path.join(HERE, "results", f"vehicles{SUFFIX}.png")):
         side.fill([xr, xr + v.fin_sweep, v.length, v.length], [r, r + v.fin_span, r + v.fin_span, r], color=muted,
                   lw=0)
         side.set_xlim(-10, span + 10)
-        side.set_ylim(-110, 140)
+        side.set_ylim(-110, 175)
         side.set_aspect("equal")
         side.axis("off")
-        side.text(-10, 120, f"{v.name}  {v.section}, d {v.diameter:g} mm, L {v.length:g}, nose {v.nose_fineness:g} d, "
-                  f"fins x{v.fin_scale:g} at {v.sweep_deg:g} deg", fontsize=7, color=ink, va="top")
+        side.text(-10, 172, f"{v.name}  {v.section}, d {v.diameter:g} mm, L {v.length:g}, nose {v.nose_fineness:g} d, "
+                  f"fins x{v.fin_scale:g} at {v.sweep_deg:g} deg"
+                  + (f", {v.fin_count} fins, deflections " + " ".join(f"{d:+.1f}" for _, d in v.fin_angles())
+                     if SET > 1 else ""), fontsize=7, color=ink, va="top")
         t = np.linspace(0.0, 2.0 * np.pi, 361)
         rr = v.root((np.cos(t), np.sin(t)))
         sec.fill(rr * np.cos(t), rr * np.sin(t), color="#d0d7de", lw=0)
-        sec.set_xlim(-45, 45)
-        sec.set_ylim(-45, 45)
+        for phi, _ in v.fin_angles():  # fins drawn at half span to fit
+            c, s_ = np.cos(np.radians(phi)), np.sin(np.radians(phi))
+            r0 = v.root((c, s_))
+            sec.plot([r0 * c, (r0 + 0.5 * v.fin_span) * c], [r0 * s_, (r0 + 0.5 * v.fin_span) * s_], color=muted, lw=1.5)
+        sec.set_xlim(-75, 75)
+        sec.set_ylim(-75, 75)
         sec.set_aspect("equal")
         sec.axis("off")
     fig.tight_layout(h_pad=0.2)

@@ -241,7 +241,7 @@ skip the per-run Python and numba start-up (about 1 to 2 s).
 **Export Pressures** (Off by default) on VSPAERO Analysis, Local Inclination and Shock-Expansion on Mesh
 writes Cp, one point map per flight condition case:
 `<Case Name>.ntvsp.cp.<Case>.csv` and, for VSPAERO's thin surfaces, `.cp_jump.<Case>.csv` (ΔCp), plus
-`.pressure_faces.csv` (the faces: centroid, outward vector area, the unit normal the method used, component; VSPAERO:
+`.pressure_faces.csv` (the faces: centroid, outward vector area, unit normal (the Body's where given, else the mesh's), component; VSPAERO:
 Centroids only) for Cp Fit and Cp Max Calibration.
 Read them with **Surface Cp (VSP)**, or as pressures with **Surface Pressure (VSP)** (p_inf + q Cp) and **Surface
 Pressure Jump (VSP)** (q ΔCp plus a required **Reference Pressure**), both given the Flight Condition. Case numbers are the Case column of

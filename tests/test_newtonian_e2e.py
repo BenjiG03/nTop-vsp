@@ -155,6 +155,15 @@ def test_pressure_export_newtonian_sphere(results):
         assert worst < 1e-5, f"case {case}: Cp off by {worst:.3g}"
 
 
+def test_exported_faces_carry_the_body_normals(results):
+    """The faces file's normals are the ones the method used: the sphere's radial ones from its Body, not the facets'."""
+    from conftest import WORK
+    from vsp_ntop import pressure
+    c, S, n, _ = pressure.read_faces(f"{WORK}/mesh_sphere_export")
+    np.testing.assert_allclose(n, c / np.linalg.norm(c, axis=1)[:, None], atol=1e-6)
+    assert np.abs(n - S / np.linalg.norm(S, axis=1)[:, None]).max() > 1e-3
+
+
 def test_cp_files_only_when_exported(results):
     exported = {f.split(".ntvsp.")[0] for f in results["_files"] if ".ntvsp.cp." in f or ".ntvsp.cp_jump." in f}
     assert exported == {"mesh_sphere_export", "se_diamond", "fake", "cp_fit_applied"}

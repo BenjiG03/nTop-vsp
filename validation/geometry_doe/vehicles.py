@@ -1,6 +1,7 @@
 """Geometry DoE: finned bodies varying fin size and sweep, nose fineness, diameter, length and section shape.
 
     sh build/py.sh validation/geometry_doe/vehicles.py      # write results/vehicles.json and print the design
+    GEOMETRY_DOE_SET=2 sh build/py.sh ...                   # set 2: results/vehicles_2.{json,png}
 
 Each vehicle: a tangent-ogive nose of length f d scaling the body section (zero at the tip, full size from the nose
 shoulder), a constant section to the base at L, and four fins (hexagonal 4 mm section, trailing edge flush with the
@@ -12,6 +13,12 @@ tip chord, root - span tan(sweep).
 Design: 12 vehicles, a Latin hypercube (centred discrepancy optimised, seed 7) over the five continuous factors plus
 one binned into the three sections (4 each). Each vehicle gets 8 SU2 conditions from Mach 2-6 x alpha 0-12, spread
 so every grid point is used about equally often across the vehicles.
+
+Set 2 adds a rounded square section, fin layouts (+4, x4, 3 with one fin up, 6) and all-moving fin deflections hinged
+at mid root chord: fin k at phi_k (from +y towards +z) turns by delta_k = delta_pitch sign(cos phi_k) + delta_roll
+about its span axis; positive delta pushes the fin along its local +z, (-sin phi, cos phi), so delta_pitch > 0 adds
+normal force and delta_roll > 0 rolls positive about +x; both shrink together where a deflected root
+would leave the body. 6 conditions per vehicle, Mach 2-6 x alpha -4 to 12.
 """
 from __future__ import annotations
 
@@ -27,8 +34,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "rasaero"))
 import rocket as rk  # noqa: E402
 
-OUT = os.path.join(HERE, "results", "vehicles.json")
-SECTIONS = ("circle", "trapezoid", "rectangle")
+SET = int(os.environ.get("GEOMETRY_DOE_SET", "1"))
+SUFFIX = "" if SET == 1 else f"_{SET}"
+OUT = os.path.join(HERE, "results", f"vehicles{SUFFIX}.json")
+SECTIONS = ("circle", "trapezoid", "rectangle", "square")
+LAYOUTS = {"+4": (4, 0.0), "x4": (4, 45.0), "3": (3, 90.0), "6": (6, 0.0)}  # fin count, first fin's angle
 FACTORS = {"fin_scale": (0.7, 1.4), "sweep_deg": (35.0, 62.0), "nose_fineness": (3.0, 7.0), "diameter": (40.0, 75.0),
            "length": (900.0, 1500.0)}
 MACHS = (2.0, 3.0, 4.0, 5.0, 6.0)
@@ -37,6 +47,7 @@ COUNT, PER_VEHICLE, SEED = 12, 8, 7
 # Unit sections (n_y, n_z, c, corner) for d = 54 mm before scaling to equal area: inside where n . (y, z) <= c.
 TRAP = (70.0, 30.0, 48.0, 6.0)  # bottom, top, height, corner radius
 RECT = (66.0, 44.0, 6.0)  # width, height, corner radius
+SQUARE = (50.0, 12.0)  # side, corner radius
 
 
 @dataclass(frozen=True)
@@ -49,6 +60,10 @@ class Vehicle:
     diameter: float
     length: float
     conditions: tuple = ()
+    fin_count: int = 4
+    fin_roll_deg: float = 0.0
+    delta_pitch: float = 0.0
+    delta_roll: float = 0.0
 
     @property
     def nose_length(self):
@@ -79,6 +94,46 @@ class Vehicle:
         """The CFD body runs on past the base to a closed tail (no base wake), as hypanel's SU2 rocket."""
         k = self.diameter / 54.0
         return self.length + 40.0 * k, self.length + 240.0 * k
+
+    @property
+    def hinge_x(self):
+        return self.length - 0.5 * self.fin_root
+
+    def fin_angles(self):
+        """(phi_k, delta_k) per fin, degrees."""
+        phi = self.fin_roll_deg + 360.0 * np.arange(self.fin_count) / self.fin_count
+        c = np.cos(np.radians(phi))
+        pitch = np.where(np.abs(c) > 0.2, np.sign(c), 0.0) * self.delta_pitch
+        return [(float(p), float(d)) for p, d in zip(phi, pitch + self.delta_roll)]
+
+    def fin_points(self, phi, delta, inner_fraction, n=60):
+        """Inner-edge corners of the deflected fin at ``phi`` (mm): where its root plate starts inside the body."""
+        direction = (np.cos(np.radians(phi)), np.sin(np.radians(phi)))
+        root = self.root(direction)
+        inner = inner_fraction * root
+        x = np.linspace(self.length - self.fin_root - self.fin_sweep / self.fin_span * (root - inner), self.length, n)
+        t = np.radians(delta)
+        pts = []
+        for zl in (-4.0, 4.0):  # fin thickness, doubled as margin
+            dx = x - self.hinge_x
+            xr, zr = self.hinge_x + dx * np.cos(t) + zl * np.sin(t), -dx * np.sin(t) + zl * np.cos(t)
+            pts.append(np.column_stack([xr, inner * direction[0] - zr * direction[1],
+                                        inner * direction[1] + zr * direction[0]]))
+        return np.concatenate(pts)
+
+    def inner_fraction(self, phi, delta):
+        """The largest root-plate start (fraction of the root distance) keeping the deflected root inside the body."""
+        for f in (0.75, 0.6, 0.45, 0.3, 0.15, 0.05):
+            if self.body_field(self.fin_points(phi, delta, f), cfd=True).max() < -1.0:
+                return f
+        raise ValueError(f"{self.name}: fin at {phi:g} deg, delta {delta:g}, leaves the body")
+
+    def fins_fit(self):
+        try:
+            [self.inner_fraction(phi, delta) for phi, delta in self.fin_angles()]
+            return True
+        except ValueError:
+            return False
 
     def edges(self):
         """Full-size section edges (n_y, n_z, c) and corner radius; circle: [] and its radius."""
@@ -136,6 +191,9 @@ class Vehicle:
 
 
 def _unit_edges(section):
+    if section == "square":
+        side, corner = SQUARE
+        return [(0.0, 1.0, 0.5 * side), (0.0, -1.0, 0.5 * side), (1.0, 0.0, 0.5 * side), (-1.0, 0.0, 0.5 * side)], corner
     if section == "trapezoid":
         bottom, top, height, corner = TRAP
         run, rise = 0.5 * (bottom - top), height
@@ -196,19 +254,25 @@ def body(g, v, cfd=False, name="Body"):
     return g.block("set_bounding_box<real_field,bounding_box>[1.1.0]", "implicit", [scaled, bounds], name)
 
 
-AXES = {"+y": ((1.0, 0.0), 0), "+z": ((0.0, 1.0), 1), "-y": ((-1.0, 0.0), 2), "-z": ((0.0, -1.0), 3)}
 
 
-def fins(g, v, inner_fraction=1.0):
-    """The four fins, +y, +z, -y, -z: each a +y fin at its root distance turned about x. The plate starts at
-    ``inner_fraction`` of the root distance (1: at the body surface)."""
+def fins(g, v, inner_fraction=None):
+    """The fins: each a +y fin at its root distance, turned by delta_k about +y through the hinge, then by phi_k about
+    x. The plate starts at ``inner_fraction`` of the root distance (None: the largest, at most 0.75, that keeps a
+    deflected root inside the body)."""
     out = []
-    for label, (direction, turn) in AXES.items():
-        fin = rk.fin(g, v.rocket(v.root(direction)), inner_fraction)
-        if turn:
+    for phi, delta in v.fin_angles():
+        direction = (np.cos(np.radians(phi)), np.sin(np.radians(phi)))
+        f = inner_fraction if inner_fraction is not None else v.inner_fraction(phi, delta)
+        fin = rk.fin(g, v.rocket(v.root(direction)), f)
+        if delta:
             fin = g.block("rotate<spatial3d,point,vector,real>[1.1.0]", "implicit",
-                          [fin, g.point(0, 0, 0), g.vector(1, 0, 0), g.real(turn * rk.FULL_TURN / 4, rk.ANGLE)],
-                          f"Fin {label}", top=False)
+                          [fin, g.point(v.hinge_x, 0, 0), g.vector(0, 1, 0), g.real(float(np.radians(delta)), rk.ANGLE)],
+                          f"Fin {phi:g} Deflected", top=False)
+        if phi % 360.0:
+            fin = g.block("rotate<spatial3d,point,vector,real>[1.1.0]", "implicit",
+                          [fin, g.point(0, 0, 0), g.vector(1, 0, 0), g.real(float(np.radians(phi)), rk.ANGLE)],
+                          f"Fin {phi:g}", top=False)
         out.append(fin)
     return out
 
@@ -225,18 +289,19 @@ def quantities(v):
     x = np.linspace(0.0, v.length, 2001)
     s = v.scale(x)
     wet_body = float(np.trapezoid(perimeter * s * np.sqrt(1.0 + np.gradient(s * v.radius, x) ** 2), x))
-    fin_area = 0.5 * (v.fin_root + v.fin_root - v.fin_sweep) * v.fin_span  # one side of one fin
+    fin_area = 0.5 * (v.fin_root + v.fin_root - v.fin_sweep) * v.fin_span * v.fin_count / 4.0  # one side, x n/4
     volume = float(np.trapezoid(v.sref_mm2 * s**2, x))
     return {"S_wet/Sref": wet_body / v.sref_mm2, "S_fin/Sref": 4.0 * fin_area / v.sref_mm2,
             "L/d": v.length / v.diameter, "L_nose/d": v.nose_fineness, "V^(2/3)/Sref": volume ** (2 / 3) / v.sref_mm2,
             "width/height": width / height, "perimeter/(pi d)": perimeter / (np.pi * v.diameter),
             "fin_span/d": v.fin_span / v.diameter, "sweep_deg": v.sweep_deg,
-            "fin_taper": (v.fin_root - v.fin_sweep) / v.fin_root}
+            "fin_taper": (v.fin_root - v.fin_sweep) / v.fin_root, "fin_count": v.fin_count,
+            "fin_roll_deg": v.fin_roll_deg, "delta_pitch": v.delta_pitch, "delta_roll": v.delta_roll}
 
 
-def conditions(count=COUNT, per=PER_VEHICLE, seed=SEED):
+def conditions(count=COUNT, per=PER_VEHICLE, seed=SEED, alphas=ALPHAS):
     """Per vehicle, ``per`` (Mach, alpha) grid points: the least used so far, then the farthest from those taken."""
-    grid = np.array([(m, a) for m in MACHS for a in ALPHAS])
+    grid = np.array([(m, a) for m in MACHS for a in alphas])
     unit = (grid - grid.min(axis=0)) / np.ptp(grid, axis=0)
     used = np.zeros(len(grid))
     rng = np.random.default_rng(seed)
@@ -263,11 +328,29 @@ def design(count=COUNT, seed=SEED):
     return out
 
 
+def design2(count=18, seed=11):
+    """Set 2: LHS over the continuous factors and deflections, plus binned section and fin layout."""
+    from scipy.stats import qmc
+    factors = {**FACTORS, "fin_scale": (0.7, 1.3), "delta_pitch": (-10.0, 10.0), "delta_roll": (-4.0, 4.0)}
+    u = qmc.LatinHypercube(d=len(factors) + 2, optimization="random-cd", seed=seed).random(count)
+    conds = conditions(count, per=6, seed=seed, alphas=(-4.0, 0.0, 4.0, 8.0, 12.0))
+    out = []
+    for i, row in enumerate(u):
+        vals = {k: round(lo + (hi - lo) * x, 2) for (k, (lo, hi)), x in zip(factors.items(), row)}
+        n, roll = list(LAYOUTS.values())[min(int(row[-1] * 4), 3)]
+        v = Vehicle(f"w{i + 1:02d}", SECTIONS[min(int(row[-2] * 4), 3)], **vals, conditions=conds[i], fin_count=n,
+                    fin_roll_deg=roll)
+        while not v.fins_fit():  # a long root on a small body: scale the deflections until the root stays inside
+            v = replace(v, delta_pitch=round(0.9 * v.delta_pitch, 2), delta_roll=round(0.9 * v.delta_roll, 2))
+        out.append(v)
+    return out
+
+
 def load():
     return [Vehicle(**{**d, "conditions": tuple(tuple(c) for c in d["conditions"])}) for d in json.load(open(OUT))]
 
 
-def plot(vs, path=os.path.join(HERE, "results", "vehicles.png")):
+def plot(vs, path=os.path.join(HERE, "results", f"vehicles{SUFFIX}.png")):
     """Side view (body outline, +y fin planform) and section of each vehicle, to scale within a row."""
     import matplotlib
     matplotlib.use("Agg")
@@ -302,12 +385,13 @@ def plot(vs, path=os.path.join(HERE, "results", "vehicles.png")):
 
 
 if __name__ == "__main__":
-    vs = design()
+    vs = design() if SET == 1 else design2()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump([asdict(v) for v in vs], open(OUT, "w"), indent=1)
     for v in vs:
         q = quantities(v)
-        print(f"{v.name} {v.section:9s} fins x{v.fin_scale:.2f} sweep {v.sweep_deg:4.1f} tip {v.fin_root - v.fin_sweep:5.1f} "
+        print(f"{v.name} {v.section:9s} {v.fin_count} fins at {v.fin_roll_deg:g}, d_p {v.delta_pitch:5.1f} d_r {v.delta_roll:4.1f} "
+              f"fins x{v.fin_scale:.2f} sweep {v.sweep_deg:4.1f} tip {v.fin_root - v.fin_sweep:5.1f} "
               f"nose {v.nose_fineness:.2f} d {v.diameter:5.1f} L {v.length:6.1f} | L/d {q['L/d']:4.1f} "
               f"Swet {q['S_wet/Sref']:5.1f} Sfin {q['S_fin/Sref']:5.1f} w/h {q['width/height']:.2f} | "
               + " ".join(f"{m:g}/{a:g}" for m, a in v.conditions))

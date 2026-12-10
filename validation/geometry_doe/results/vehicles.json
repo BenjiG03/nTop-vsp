@@ -40,7 +40,11 @@
     6.0,
     8.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v02",
@@ -83,7 +87,11 @@
     6.0,
     12.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v03",
@@ -126,7 +134,11 @@
     6.0,
     4.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v04",
@@ -169,7 +181,11 @@
     6.0,
     12.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v05",
@@ -212,7 +228,11 @@
     6.0,
     4.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v06",
@@ -255,7 +275,11 @@
     6.0,
     8.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v07",
@@ -298,7 +322,11 @@
     6.0,
     12.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v08",
@@ -341,7 +369,11 @@
     6.0,
     0.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v09",
@@ -384,7 +416,11 @@
     6.0,
     4.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v10",
@@ -427,7 +463,11 @@
     6.0,
     8.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v11",
@@ -470,7 +510,11 @@
     6.0,
     12.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  },
  {
   "name": "v12",
@@ -513,6 +557,10 @@
     6.0,
     2.0
    ]
-  ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 0.0,
+  "delta_roll": 0.0
  }
 ]

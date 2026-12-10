@@ -1,0 +1,704 @@
+[
+ {
+  "name": "w01",
+  "section": "square",
+  "fin_scale": 1.3,
+  "sweep_deg": 53.58,
+  "nose_fineness": 4.73,
+  "diameter": 57.19,
+  "length": 1197.97,
+  "conditions": [
+   [
+    2.0,
+    -4.0
+   ],
+   [
+    2.0,
+    8.0
+   ],
+   [
+    4.0,
+    0.0
+   ],
+   [
+    4.0,
+    8.0
+   ],
+   [
+    6.0,
+    -4.0
+   ],
+   [
+    6.0,
+    12.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": -1.33,
+  "delta_roll": -3.21
+ },
+ {
+  "name": "w02",
+  "section": "square",
+  "fin_scale": 1.23,
+  "sweep_deg": 47.23,
+  "nose_fineness": 6.8,
+  "diameter": 41.33,
+  "length": 1303.51,
+  "conditions": [
+   [
+    2.0,
+    0.0
+   ],
+   [
+    2.0,
+    12.0
+   ],
+   [
+    4.0,
+    4.0
+   ],
+   [
+    4.0,
+    12.0
+   ],
+   [
+    5.0,
+    -4.0
+   ],
+   [
+    6.0,
+    8.0
+   ]
+  ],
+  "fin_count": 3,
+  "fin_roll_deg": 90.0,
+  "delta_pitch": -0.97,
+  "delta_roll": 0.83
+ },
+ {
+  "name": "w03",
+  "section": "circle",
+  "fin_scale": 0.71,
+  "sweep_deg": 50.29,
+  "nose_fineness": 4.97,
+  "diameter": 64.76,
+  "length": 1002.91,
+  "conditions": [
+   [
+    2.0,
+    4.0
+   ],
+   [
+    3.0,
+    -4.0
+   ],
+   [
+    3.0,
+    12.0
+   ],
+   [
+    5.0,
+    4.0
+   ],
+   [
+    5.0,
+    12.0
+   ],
+   [
+    6.0,
+    0.0
+   ]
+  ],
+  "fin_count": 3,
+  "fin_roll_deg": 90.0,
+  "delta_pitch": -2.41,
+  "delta_roll": -3.71
+ },
+ {
+  "name": "w04",
+  "section": "trapezoid",
+  "fin_scale": 1.14,
+  "sweep_deg": 59.68,
+  "nose_fineness": 3.82,
+  "diameter": 49.6,
+  "length": 1424.1,
+  "conditions": [
+   [
+    3.0,
+    0.0
+   ],
+   [
+    3.0,
+    8.0
+   ],
+   [
+    4.0,
+    -4.0
+   ],
+   [
+    5.0,
+    0.0
+   ],
+   [
+    5.0,
+    8.0
+   ],
+   [
+    6.0,
+    4.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 45.0,
+  "delta_pitch": 5.86,
+  "delta_roll": 0.61
+ },
+ {
+  "name": "w05",
+  "section": "rectangle",
+  "fin_scale": 0.81,
+  "sweep_deg": 60.7,
+  "nose_fineness": 3.39,
+  "diameter": 66.53,
+  "length": 1265.56,
+  "conditions": [
+   [
+    2.0,
+    -4.0
+   ],
+   [
+    2.0,
+    12.0
+   ],
+   [
+    3.0,
+    4.0
+   ],
+   [
+    4.0,
+    -4.0
+   ],
+   [
+    6.0,
+    -4.0
+   ],
+   [
+    6.0,
+    12.0
+   ]
+  ],
+  "fin_count": 6,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 1.83,
+  "delta_roll": -0.9
+ },
+ {
+  "name": "w06",
+  "section": "rectangle",
+  "fin_scale": 1.09,
+  "sweep_deg": 43.09,
+  "nose_fineness": 4.04,
+  "diameter": 62.49,
+  "length": 1356.19,
+  "conditions": [
+   [
+    2.0,
+    4.0
+   ],
+   [
+    3.0,
+    -4.0
+   ],
+   [
+    4.0,
+    4.0
+   ],
+   [
+    4.0,
+    12.0
+   ],
+   [
+    6.0,
+    0.0
+   ],
+   [
+    6.0,
+    8.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": -3.84,
+  "delta_roll": 3.98
+ },
+ {
+  "name": "w07",
+  "section": "circle",
+  "fin_scale": 1.01,
+  "sweep_deg": 37.25,
+  "nose_fineness": 4.48,
+  "diameter": 45.37,
+  "length": 1162.83,
+  "conditions": [
+   [
+    2.0,
+    0.0
+   ],
+   [
+    2.0,
+    8.0
+   ],
+   [
+    3.0,
+    4.0
+   ],
+   [
+    3.0,
+    12.0
+   ],
+   [
+    5.0,
+    -4.0
+   ],
+   [
+    5.0,
+    8.0
+   ]
+  ],
+  "fin_count": 6,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": -4.98,
+  "delta_roll": 2.76
+ },
+ {
+  "name": "w08",
+  "section": "trapezoid",
+  "fin_scale": 1.26,
+  "sweep_deg": 40.45,
+  "nose_fineness": 6.44,
+  "diameter": 60.97,
+  "length": 1124.16,
+  "conditions": [
+   [
+    3.0,
+    0.0
+   ],
+   [
+    3.0,
+    8.0
+   ],
+   [
+    4.0,
+    0.0
+   ],
+   [
+    4.0,
+    8.0
+   ],
+   [
+    5.0,
+    4.0
+   ],
+   [
+    5.0,
+    12.0
+   ]
+  ],
+  "fin_count": 3,
+  "fin_roll_deg": 90.0,
+  "delta_pitch": 8.61,
+  "delta_roll": -1.54
+ },
+ {
+  "name": "w09",
+  "section": "rectangle",
+  "fin_scale": 1.1,
+  "sweep_deg": 52.97,
+  "nose_fineness": 5.76,
+  "diameter": 69.7,
+  "length": 913.39,
+  "conditions": [
+   [
+    2.0,
+    -4.0
+   ],
+   [
+    2.0,
+    12.0
+   ],
+   [
+    3.0,
+    4.0
+   ],
+   [
+    5.0,
+    0.0
+   ],
+   [
+    5.0,
+    12.0
+   ],
+   [
+    6.0,
+    4.0
+   ]
+  ],
+  "fin_count": 6,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 4.56,
+  "delta_roll": 2.32
+ },
+ {
+  "name": "w10",
+  "section": "circle",
+  "fin_scale": 0.88,
+  "sweep_deg": 54.59,
+  "nose_fineness": 6.16,
+  "diameter": 58.54,
+  "length": 1433.45,
+  "conditions": [
+   [
+    2.0,
+    4.0
+   ],
+   [
+    3.0,
+    -4.0
+   ],
+   [
+    4.0,
+    8.0
+   ],
+   [
+    6.0,
+    -4.0
+   ],
+   [
+    6.0,
+    4.0
+   ],
+   [
+    6.0,
+    12.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 45.0,
+  "delta_pitch": 3.2,
+  "delta_roll": 3.25
+ },
+ {
+  "name": "w11",
+  "section": "square",
+  "fin_scale": 0.91,
+  "sweep_deg": 58.7,
+  "nose_fineness": 5.89,
+  "diameter": 46.49,
+  "length": 977.22,
+  "conditions": [
+   [
+    2.0,
+    8.0
+   ],
+   [
+    3.0,
+    0.0
+   ],
+   [
+    3.0,
+    12.0
+   ],
+   [
+    4.0,
+    4.0
+   ],
+   [
+    5.0,
+    -4.0
+   ],
+   [
+    6.0,
+    8.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 45.0,
+  "delta_pitch": -6.83,
+  "delta_roll": -0.33
+ },
+ {
+  "name": "w12",
+  "section": "square",
+  "fin_scale": 0.94,
+  "sweep_deg": 36.3,
+  "nose_fineness": 5.35,
+  "diameter": 73.43,
+  "length": 1495.07,
+  "conditions": [
+   [
+    2.0,
+    0.0
+   ],
+   [
+    3.0,
+    8.0
+   ],
+   [
+    4.0,
+    0.0
+   ],
+   [
+    4.0,
+    12.0
+   ],
+   [
+    5.0,
+    4.0
+   ],
+   [
+    6.0,
+    0.0
+   ]
+  ],
+  "fin_count": 3,
+  "fin_roll_deg": 90.0,
+  "delta_pitch": 0.27,
+  "delta_roll": -0.48
+ },
+ {
+  "name": "w13",
+  "section": "trapezoid",
+  "fin_scale": 0.77,
+  "sweep_deg": 42.28,
+  "nose_fineness": 6.77,
+  "diameter": 68.11,
+  "length": 1212.58,
+  "conditions": [
+   [
+    2.0,
+    0.0
+   ],
+   [
+    2.0,
+    12.0
+   ],
+   [
+    3.0,
+    4.0
+   ],
+   [
+    4.0,
+    -4.0
+   ],
+   [
+    5.0,
+    0.0
+   ],
+   [
+    5.0,
+    8.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": -5.71,
+  "delta_roll": 1.49
+ },
+ {
+  "name": "w14",
+  "section": "rectangle",
+  "fin_scale": 1.0,
+  "sweep_deg": 38.39,
+  "nose_fineness": 3.21,
+  "diameter": 50.14,
+  "length": 944.62,
+  "conditions": [
+   [
+    2.0,
+    -4.0
+   ],
+   [
+    2.0,
+    4.0
+   ],
+   [
+    3.0,
+    12.0
+   ],
+   [
+    4.0,
+    4.0
+   ],
+   [
+    5.0,
+    -4.0
+   ],
+   [
+    6.0,
+    8.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 45.0,
+  "delta_pitch": 3.83,
+  "delta_roll": -2.82
+ },
+ {
+  "name": "w15",
+  "section": "square",
+  "fin_scale": 0.73,
+  "sweep_deg": 46.78,
+  "nose_fineness": 4.17,
+  "diameter": 52.84,
+  "length": 1081.54,
+  "conditions": [
+   [
+    2.0,
+    8.0
+   ],
+   [
+    3.0,
+    -4.0
+   ],
+   [
+    4.0,
+    12.0
+   ],
+   [
+    5.0,
+    4.0
+   ],
+   [
+    6.0,
+    -4.0
+   ],
+   [
+    6.0,
+    12.0
+   ]
+  ],
+  "fin_count": 3,
+  "fin_roll_deg": 90.0,
+  "delta_pitch": 6.95,
+  "delta_roll": 2.18
+ },
+ {
+  "name": "w16",
+  "section": "circle",
+  "fin_scale": 1.19,
+  "sweep_deg": 48.95,
+  "nose_fineness": 3.62,
+  "diameter": 72.98,
+  "length": 1050.23,
+  "conditions": [
+   [
+    3.0,
+    0.0
+   ],
+   [
+    3.0,
+    8.0
+   ],
+   [
+    4.0,
+    -4.0
+   ],
+   [
+    5.0,
+    0.0
+   ],
+   [
+    5.0,
+    12.0
+   ],
+   [
+    6.0,
+    4.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 45.0,
+  "delta_pitch": -8.73,
+  "delta_roll": 0.43
+ },
+ {
+  "name": "w17",
+  "section": "trapezoid",
+  "fin_scale": 1.05,
+  "sweep_deg": 56.62,
+  "nose_fineness": 5.53,
+  "diameter": 55.16,
+  "length": 1373.68,
+  "conditions": [
+   [
+    2.0,
+    -4.0
+   ],
+   [
+    2.0,
+    12.0
+   ],
+   [
+    4.0,
+    0.0
+   ],
+   [
+    4.0,
+    8.0
+   ],
+   [
+    5.0,
+    8.0
+   ],
+   [
+    6.0,
+    0.0
+   ]
+  ],
+  "fin_count": 6,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": -8.69,
+  "delta_roll": -2.36
+ },
+ {
+  "name": "w18",
+  "section": "circle",
+  "fin_scale": 0.86,
+  "sweep_deg": 44.99,
+  "nose_fineness": 5.15,
+  "diameter": 43.83,
+  "length": 1297.03,
+  "conditions": [
+   [
+    2.0,
+    0.0
+   ],
+   [
+    2.0,
+    8.0
+   ],
+   [
+    3.0,
+    -4.0
+   ],
+   [
+    4.0,
+    4.0
+   ],
+   [
+    5.0,
+    12.0
+   ],
+   [
+    6.0,
+    0.0
+   ]
+  ],
+  "fin_count": 4,
+  "fin_roll_deg": 0.0,
+  "delta_pitch": 5.64,
+  "delta_roll": -1.79
+ }
+]

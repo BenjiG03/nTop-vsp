@@ -3,12 +3,16 @@
     sh build/py.sh validation/geometry_doe/cfd.py all [names]       # mesh then run each vehicle's conditions
     sh build/py.sh validation/geometry_doe/cfd.py mesh|run [names]
     sh build/py.sh validation/geometry_doe/cfd.py collect            # results/su2.json
+    sh build/py.sh validation/geometry_doe/cfd.py batch HOURS        # all vehicles until the deadline, meshing ahead
+    GEOMETRY_DOE_SET=2 ...                                           # set 2: runs/geometry_doe_2, results/su2_2.json
 
 Mesh as the trapezoid study (3 mm tolerance and wall edge, graded at 0.3 to 100 mm, 20 deg far-field cone), its
 start radius and offset scaled with d / 54 mm. The body runs on past the base to a closed tail; forces from x < L only.
 Fin faces lie outside the body's own field. SU2: second-order HLLC, 300 iterations, 14 ranks at below-normal priority
-(the round rocket's settings). Coefficients on Sref = pi d^2 / 4, moments about the nose tip over d, nose-up positive.
-Meshes and runs go to runs/geometry_doe (git-ignored).
+(the round rocket's settings). Coefficients on Sref = pi d^2 / 4, moments about the nose tip over d: Cm nose-up, Cl
+about +x, Cn about +z (x aft, z up). Per fin (set 2): its coefficients and Ch, the moment about its hinge line (span
+axis through the hinge) over Sref d, positive in the sense of positive deflection. Meshes and runs go to
+runs/geometry_doe[_SET] (git-ignored).
 """
 from __future__ import annotations
 
@@ -36,11 +40,11 @@ from ntopfile import NONE, Graph, save_host  # noqa: E402
 from vsp_ntop import ntopcl  # noqa: E402
 
 su2 = base.su2
-CFD = os.path.join(rk.ROOT, "runs", "geometry_doe")
+CFD = os.path.join(rk.ROOT, "runs", "geometry_doe" + vh.SUFFIX)
 MM = 1e-3
 L, A = rk.LENGTH, rk.ANGLE
 ITERS, RANKS = 300, 14
-OUT = os.path.join(HERE, "results", "su2.json")
+OUT = os.path.join(HERE, "results", f"su2{vh.SUFFIX}.json")
 ntopcl.MEMORY_CAP_GB = 16.0
 
 
@@ -68,7 +72,7 @@ def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, gr
     k = v.diameter / 54.0
     g = Graph()
     body = vh.body(g, v, cfd=True)
-    fins = vh.fins(g, v, inner_fraction=0.75)
+    fins = vh.fins(g, v)
     solid = rk.boolean(g, "union", [body] + fins, "Vehicle")
     x0, x1 = -40.0 * k, v.cfd_tail[1] + 60.0 * k
     r0 = 40.0 * k
@@ -150,26 +154,44 @@ def summarize(v, mach, alpha, npz):
     c, _, _, fx, fy, fz = su2.forces(nodes, faces, cp)
     ratio = su2.AREF_MM2 / v.sref_mm2  # forces() divides by the 54 mm rocket's area
     fx, fy, fz = fx * ratio, fy * ratio, fz * ratio
-    x, z = c[:, 0], c[:, 2]
+    x, y, z = c.T
     keep = x < v.length
     fin = keep & (v.body_field(c, cfd=True) > 0.3)
     my = (z * fx - x * fz) / v.diameter
+    mx = (y * fz - z * fy) / v.diameter
+    mz = (x * fy - y * fx) / v.diameter
 
     def coeffs(m):
-        return {"CN": float(fz[m].sum()), "CA": float(fx[m].sum()), "CY": float(fy[m].sum()), "Cm": float(my[m].sum())}
+        return {"CN": float(fz[m].sum()), "CA": float(fx[m].sum()), "CY": float(fy[m].sum()), "Cm": float(my[m].sum()),
+                "Cl": float(mx[m].sum()), "Cn": float(mz[m].sum())}
 
     out = {"vehicle": v.name, "mach": mach, "alpha": alpha, **coeffs(keep),
            "regions": {"body": coeffs(keep & ~fin), "fins": coeffs(fin)}}
+    angles = v.fin_angles()
+    phi = np.array([a for a, _ in angles])
+    gap = np.abs((np.degrees(np.arctan2(z, y))[:, None] - phi[None] + 180.0) % 360.0 - 180.0)
+    nearest = np.argmin(gap, axis=1)
+    out["fins"] = []
+    for k, (p, delta) in enumerate(angles):
+        m = fin & (nearest == k)
+        e = np.array([0.0, np.cos(np.radians(p)), np.sin(np.radians(p))])
+        arm = c - np.array([v.hinge_x, 0.0, 0.0])
+        ch = np.cross(arm[m], np.column_stack([fx[m], fy[m], fz[m]])) @ e / v.diameter
+        out["fins"].append({"phi": p, "delta": delta, **coeffs(m), "Ch": float(ch.sum())})
     out["x_cp_mm"] = -out["Cm"] * v.diameter / out["CN"] if abs(out["CN"]) > 1e-6 else None
     out.update(base.history(d))
     return out
 
 
-def run(v):
+def run(v, deadline=None, run_s=None):
+    """SU2 on each of ``v``'s conditions not yet summarised; none started that would end after ``deadline``."""
     npz = su2.convert(tag(v))
     for mach, alpha in v.conditions:
         d = run_dir(v, mach, alpha)
         if os.path.exists(os.path.join(d, "summary.json")):
+            continue
+        if deadline and run_s and time.time() + 1.2 * run_s[0] > deadline:
+            print(f"{v.name} M{mach:g} a{alpha:g}: skipped, deadline", flush=True)
             continue
         t0 = time.time()
         code = base.solve(d, tag(v), mach, alpha, ITERS, RANKS)
@@ -181,6 +203,43 @@ def run(v):
         except Exception as exc:  # the run's log keeps what went wrong
             print(f"{v.name} M{mach:g} a{alpha:g}: exit {code}, post failed: {exc} ({time.time() - t0:.0f} s)",
                   flush=True)
+        if run_s is not None:
+            run_s[0] = max(run_s[0], time.time() - t0)
+
+
+def batch(vs, hours):
+    """Mesh and run every vehicle until ``hours`` from now; the next vehicle meshes (ntopcl subprocess) while SU2 runs
+    the current one. A failed mesh skips its vehicle."""
+    deadline = time.time() + 3600.0 * hours
+    run_s = [400.0]
+    mesher = {}
+
+    def start_mesh(v):
+        if v.name in mesher or os.path.exists(os.path.join(CFD, tag(v) + ".msh")) or time.time() + 1500 > deadline:
+            return
+        log = open(os.path.join(CFD, f"mesher_{v.name}.out"), "w")
+        mesher[v.name] = subprocess.Popen([sys.executable, os.path.abspath(__file__), "mesh", v.name], stdout=log,
+                                          stderr=subprocess.STDOUT, env=os.environ.copy())
+
+    os.makedirs(CFD, exist_ok=True)
+    for i, v in enumerate(vs):
+        if time.time() + run_s[0] > deadline:
+            break
+        if v.name in mesher:
+            mesher[v.name].wait()
+        elif not mesh(v):
+            continue
+        if i + 1 < len(vs):
+            start_mesh(vs[i + 1])
+        if not os.path.exists(os.path.join(CFD, tag(v) + ".msh")):
+            print(f"{v.name}: no mesh, skipped", flush=True)
+            continue
+        run(v, deadline, run_s)
+        collect()
+    for p in mesher.values():
+        if p.poll() is None:
+            p.kill()
+    print(f"batch done at {time.strftime('%H:%M')}", flush=True)
 
 
 def collect():
@@ -190,7 +249,7 @@ def collect():
         runs[f"{s['vehicle']}_M{s['mach']:g}_a{s['alpha']:g}"] = s
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump({"note": __doc__.strip().splitlines()[0], "runs": runs}, open(OUT, "w"))
-    for k, s in runs.items():
+    for k, s in list(runs.items())[-3:]:
         print(f"{k:16s} CN {s['CN']:7.4f} CA {s['CA']:.4f} Cm {s['Cm']:8.3f} it {s['iterations']} "
               f"CL spread {s['CL_spread']:.1e}")
 
@@ -201,6 +260,9 @@ if __name__ == "__main__":
     chosen = [v for v in vh.load() if not names or v.name in names]
     if what == "collect":
         collect()
+    if what == "batch":
+        batch(vh.load(), float(names[0]))
+        sys.exit()
     for v in chosen:
         if what in ("mesh", "all") and not mesh(v):
             continue

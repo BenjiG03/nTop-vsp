@@ -1,0 +1,40 @@
+# Handoff, 2026-12-10
+
+Branch `aero-fit-surrogates`, pushed through 861af61 (set 2 code and these notes in the next commit).
+
+## Done
+- Local Inclination on Model / on Mesh blocks over a shared `Local Inclination (VSP)` block (Method: Modified
+  Newtonian, Tangent Wedge, Tangent Cone); Surface Cp reader; Shock-Expansion Tip Start (Tangent Cone or Cone at
+  Incidence). All tests passed (170 unit, 46 e2e).
+- Geometry DoE set 1 (11 vehicles, 88 SU2 runs), learning curves `results/learning.{txt,png}`:
+  ridge, Bayes, kriging, PySR on reference / residual / methods inputs, plus the Cp-level fit (`cp_fit.py`).
+- Findings: fits that use methods as inputs win CN and Cm. Residual-on-SE alone hurts: SE overpredicts body lift.
+  Cp fit: CN 0.09, Cm 0.11 at k = 0; it gains little from revealed runs. CA is weak for every method fit: kriging on
+  SU2 alone is best from k = 1.
+
+## Open
+- CA: probably the swept fin leading edge (tangent wedge uses freestream Mach, not Mach normal to the edge).
+  Candidate: a sweep-aware leading-edge term in the Cp fit, plus hierarchical vehicle terms so revealed runs count.
+- Cone at Incidence tip start is grid-dependent at high incidence (CN +5% from 8 to 96 rows, 15 deg cone, M 3, a 10).
+- v07 (set 1) failed to mesh; never retried.
+
+## Overnight batch: set 2 (running from about 20:00 for 9.9 h)
+`GEOMETRY_DOE_SET=2`: 18 vehicles `w01..w18` (`results/vehicles_2.{json,png}`):
+- Sections: circle, trapezoid, rectangle, rounded square (50 mm side, 12 mm corners, at d = 54).
+- Fin layouts: +4, x4, 3 (one fin up), 6.
+- All-moving fin deflections, hinged at mid root chord: delta_k = delta_pitch sign(cos phi_k) + delta_roll.
+  delta_pitch is in [-10, 10] deg and delta_roll in [-4, 4] deg; both shrink together where a root would leave the
+  body (w04, w17).
+- Six conditions per vehicle: Mach 2-6, alpha -4, 0, 4, 8, 12.
+
+Summaries add Cl, Cn and a per-fin `fins` list: phi, delta, the six coefficients, and the hinge moment Ch.
+- Expect about 40 min per vehicle; the next vehicle meshes while SU2 runs. That is roughly 14 vehicles by morning,
+  in design order.
+- Progress: `runs/geometry_doe_2/batch.out`. Results: `results/su2_2.json` (rewritten after each vehicle).
+- Resume after a stop, skipping finished runs:
+
+      GEOMETRY_DOE_SET=2 sh build/py.sh validation/geometry_doe/cfd.py batch HOURS
+
+- If meshing stops with "Could not login", sign in to the nTop app and resume.
+- Next: run the methods on set 2. Deflected fins are not in `methods.py` yet. Then extend `learning.py` / `cp_fit.py`
+  to sets 1 + 2. Deflection and per-fin loads are new targets (fin CN and Ch versus delta).

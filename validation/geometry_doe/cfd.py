@@ -118,7 +118,7 @@ def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, gr
     return ok
 
 
-RETRIES = ((3.0, 3.0), (2.0, 3.0), (2.0, 2.4))  # (tolerance, wall edge) mm; later ones after intersecting triangles
+RETRIES = ((3.0, 3.0), (3.0, 2.6), (3.0, 3.4))  # (tolerance, wall edge) mm; a finer tolerance passes the memory cap
 
 
 def mesh_retry(v):
@@ -221,7 +221,7 @@ def run(v, deadline=None, run_s=None):
 
 def batch(vs, hours):
     """Mesh and run every vehicle until ``hours`` from now; the next vehicle meshes (ntopcl subprocess) while SU2 runs
-    the current one. A failed mesh skips its vehicle."""
+    the current one. A failed mesh skips its vehicle; vehicles whose mesh failed before go last."""
     deadline = time.time() + 3600.0 * hours
     run_s = [400.0]
     mesher = {}
@@ -234,6 +234,9 @@ def batch(vs, hours):
                                           stderr=subprocess.STDOUT, env=os.environ.copy())
 
     os.makedirs(CFD, exist_ok=True)
+    failed = [v for v in vs if os.path.exists(os.path.join(CFD, tag(v) + ".log"))
+              and not os.path.exists(os.path.join(CFD, tag(v) + ".msh"))]
+    vs = [v for v in vs if v not in failed] + failed  # earlier mesh failures last
     for i, v in enumerate(vs):
         if time.time() + run_s[0] > deadline:
             break

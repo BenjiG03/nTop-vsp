@@ -36,5 +36,8 @@ Summaries add Cl, Cn and a per-fin `fins` list: phi, delta, the six coefficients
       GEOMETRY_DOE_SET=2 sh build/py.sh validation/geometry_doe/cfd.py batch HOURS
 
 - If meshing stops with "Could not login", sign in to the nTop app and resume.
+- A failed mesh (intersecting surface triangles: w02, w05, w07 on the first try) retries at wall edges 2.6 and 3.4 mm;
+  a 2 mm tolerance passes the 16 GB cap. Earlier failures go last. A Windows restart at 04:00 stopped the first
+  batch after 20 runs (log: runs/geometry_doe_2/batch_1.out); restarted 10:50, 12 h.
 - Next: run the methods on set 2. Deflected fins are not in `methods.py` yet. Then extend `learning.py` / `cp_fit.py`
   to sets 1 + 2. Deflection and per-fin loads are new targets (fin CN and Ch versus delta).

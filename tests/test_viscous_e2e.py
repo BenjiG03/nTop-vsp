@@ -10,7 +10,7 @@ import pytest
 from analytic import skin_friction
 from cases import CENTER_DATABASE, CREF, MACHS, PLOT_DATABASE, SREF, TRANSITION_RE, WALL_T
 from conftest import WORK
-from vsp_ntop import run_newtonian_mesh as rm
+from vsp_ntop import run_local_inclination as rm
 from vsp_ntop.common import Settings
 from vsp_ntop.geometry import wind_axes
 

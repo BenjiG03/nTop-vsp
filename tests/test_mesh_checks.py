@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from vsp_ntop.common import DriverError
-from vsp_ntop.run_newtonian_mesh import component_of, read_stl, select_faces, unit_normals, write_stl
+from vsp_ntop.run_local_inclination import component_of, mesh_faces, read_stl, select_faces, unit_normals, write_stl
 
 
 def _cube_faces():
@@ -83,3 +83,17 @@ def test_stl_round_trip(tmp_path):
     xyz, tris, _, _ = _model()
     write_stl(tmp_path / "m.stl", xyz[tris])
     assert np.allclose(read_stl(str(tmp_path / "m.stl")), xyz[tris])
+
+
+def test_mesh_faces_lists_an_exported_mesh(tmp_path):
+    """Local Inclination on Mesh's faces step: nTop's STL (mm) gives one part, Mesh, and its non-degenerate faces."""
+    xyz, tris, _, _ = _model()
+    tri = np.concatenate([xyz[tris], xyz[tris][:1, [0, 0, 1]]])  # plus one degenerate face
+    base = str(tmp_path / "case")
+    write_stl(base + ".ntvsp.mesh.stl", tri)
+    assert mesh_faces(base) == len(tris)
+    assert open(base + ".ntvsp.mesh_part_names.txt").read() == "Mesh\n"
+    assert open(base + ".ntvsp.mesh_scope.txt").read() == "mesh\n"
+    assert np.loadtxt(base + ".ntvsp.mesh_parts.csv", ndmin=1).tolist() == [0] * len(tris)
+    faces = np.loadtxt(base + ".ntvsp.mesh_faces.csv", delimiter=",", ndmin=2)
+    assert np.allclose(faces[:, :3], xyz[tris].mean(axis=1), atol=1e-4)

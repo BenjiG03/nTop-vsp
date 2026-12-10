@@ -45,7 +45,7 @@ def inputs(kind, loc, params=None):
 
 
 def _frame(s):
-    from .run_newtonian_mesh import frame
+    from .run_local_inclination import frame
     try:
         return np.column_stack(frame([s.real(f"aft_{c}", d) for c, d in zip("xyz", (1, 0, 0))],
                                      [s.real(f"up_{c}", d) for c, d in zip("xyz", (0, 0, 1))]))

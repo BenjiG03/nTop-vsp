@@ -17,7 +17,7 @@ from vsp_ntop import local_methods as lm
 from vsp_ntop import run_body_lift as bl
 from vsp_ntop import run_database as db
 from vsp_ntop import run_flight
-from vsp_ntop import run_newtonian_mesh as rm
+from vsp_ntop import run_local_inclination as rm
 from vsp_ntop import run_viscous_mesh as rv
 from vsp_ntop.common import DriverError
 from vsp_ntop.geometry import wind_axes
@@ -25,7 +25,7 @@ from vsp_ntop.geometry import wind_axes
 AXES = rm.frame([1, 0, 0], [0, 0, 1])  # the mesh's axes are the body's
 REF = (0.02, 0.3, 0.15, (0.01, 0.0, -0.005))
 COLS = ["CA", "CY", "CN", "Cl", "Cm", "Cn"]
-LAWS = [("newtonian", {}), ("tangent_wedge", {}), ("tangent_wedge", {"impact": "cone"}),
+LAWS = [("newtonian", {}), ("tangent_wedge", {}), ("tangent_cone", {}),
         ("tangent_wedge", {"expansion": "shadow"}), ("tangent_wedge", {"separated": "gabeaud"})]
 
 

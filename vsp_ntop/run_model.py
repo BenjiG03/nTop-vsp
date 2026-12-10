@@ -398,7 +398,7 @@ def main(settings_path):
             f"{r['Tip_Chord'] * 1000:.1f} mm, body {r['Body_Width'] * 1000:.1f} mm across, running "
             f"{r['Body_Length'] * 1000:.1f} mm aft of the root leading edge ({r['Body']})")
     write_csv(os.path.join(work, case + ".ntvsp.carryover.csv"), CARRY_COLS, [[r[c] for c in CARRY_COLS] for r in fins])
-    from .run_newtonian_mesh import read_stl
+    from .run_local_inclination import read_stl
     params["Model"] = GP.whole(read_stl(stl))
     n = GP.write(os.path.join(work, case), params)
     log(f"{n} geometry parameters of {', '.join(params) or 'no fuselage or wing'}: {case}.ntvsp.geometry.csv")

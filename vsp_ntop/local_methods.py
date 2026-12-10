@@ -1,4 +1,4 @@
-"""Local-inclination pressure laws for the mesh driver (``run_newtonian_mesh``), after hypanel's ``methods.py``."""
+"""Local-inclination pressure laws for the mesh driver (``run_local_inclination``), after hypanel's ``methods.py``."""
 from __future__ import annotations
 
 import numba as nb
@@ -150,6 +150,105 @@ def cone_cp(delta, mach, gamma=1.4):
     linear in the angle, so it is what is interpolated."""
     theta, cp = cone_table(mach, gamma)
     return np.interp(np.clip(delta, 0.0, theta[-1]), theta, np.sqrt(np.maximum(cp, 0.0))) ** 2
+
+
+@nb.njit(cache=True)
+def _stone_rhs(th, y, s_a, s_b, g):
+    """Taylor-Maccoll (y[0:2] = u0, v0, in V_max units) and Stone's first-order yaw terms (u1, v1, w1) of two
+    shock-displacement solutions (y[2:5], y[5:8]; entropy perturbations s_a, s_b, constant behind the shock)."""
+    u, v = y[0], y[1]
+    a2 = 0.5 * (g - 1.0) * (1.0 - u * u - v * v)
+    dv = (v * v * u - a2 * (2.0 * u + v / np.tan(th))) / (a2 - v * v)
+    da2 = -(g - 1.0) * (u * v + v * dv)
+    drho = da2 / ((g - 1.0) * a2)
+    out = np.empty(8)
+    out[0], out[1] = v, dv
+    for k, s in ((2, s_a), (5, s_b)):
+        u1, v1, w1 = y[k], y[k + 1], y[k + 2]
+        e1 = u * u1 + v * v1
+        r1 = -e1 / a2 - s  # rho1 / rho0
+        # continuity, linear in v1': x (1 - v^2 / a^2) + rest = 0
+        dr1 = -((v * u1 + u * v1 + dv * v1) / a2 - e1 * da2 / (a2 * a2))
+        rest = dr1 * v + r1 * dv + (v1 + r1 * v) * (drho + 1.0 / np.tan(th)) + 2.0 * (u1 + r1 * u) + w1 / np.sin(th)
+        out[k] = v1
+        out[k + 1] = -rest / (1.0 - v * v / a2)
+        out[k + 2] = (-(e1 + a2 * s / g) / np.sin(th) - (u + v / np.tan(th)) * w1) / v
+    return out
+
+
+@nb.njit(parallel=True, cache=True)
+def _yawed_cones(beta, mach, gamma, steps=2000, stop=1e-4):
+    """(cone half angle, dCN/dalpha at alpha 0 per radian on base area) behind conical shocks of angle ``beta``
+    (array): Stone's first-order yawed cone, RK4 in theta from the shock to within ``stop`` V_theta of the body, then
+    one linear step to it (w1 is log-singular in the entropy layer; u1 and v1 are not)."""
+    g = gamma
+    theta_out, cna_out = np.empty(beta.size), np.empty(beta.size)
+    q = np.sqrt(1.0 / (1.0 + 2.0 / ((g - 1.0) * mach * mach)))
+    ainf = np.sqrt(0.5 * (g - 1.0) * (1.0 - q * q))
+    for k in nb.prange(beta.size):
+        b = beta[k]
+        mn = q * np.sin(b) / ainf
+        chi = ((g - 1.0) * mn * mn + 2.0) / ((g + 1.0) * mn * mn)
+        u0, v0 = q * np.cos(b), -q * np.sin(b) * chi
+        a2s = 0.5 * (g - 1.0) * (1.0 - u0 * u0 - v0 * v0)
+        dv0 = (v0 * v0 * u0 - a2s * (2.0 * u0 + v0 / np.tan(b))) / (a2s - v0 * v0)
+        dchi = -4.0 / ((g + 1.0) * mn ** 3)
+        hm = 1e-6
+        sig_hi = (np.log(1.0 + 2.0 * g / (g + 1.0) * ((mn + hm) ** 2 - 1.0))
+                  - g * np.log((g + 1.0) * (mn + hm) ** 2 / ((g - 1.0) * (mn + hm) ** 2 + 2.0))) / (g - 1.0)
+        sig_lo = (np.log(1.0 + 2.0 * g / (g + 1.0) * ((mn - hm) ** 2 - 1.0))
+                  - g * np.log((g + 1.0) * (mn - hm) ** 2 / ((g - 1.0) * (mn - hm) ** 2 + 2.0))) / (g - 1.0)
+        dsig = (sig_hi - sig_lo) / (2.0 * hm)
+        y = np.empty(8)
+        y[0], y[1] = u0, v0
+        s_ab = np.empty(2)
+        for e in range(2):  # shock displacement eps = 0 and 1, transferred to the mean shock
+            dvn1 = -q * (1.0 + e) * np.cos(b)
+            y[2 + 3 * e] = -q * (1.0 + e) * np.sin(b) - v0 * e
+            y[3 + 3 * e] = (chi + q * np.sin(b) * dchi / ainf) * dvn1 - dv0 * e
+            y[4 + 3 * e] = e * v0 / np.sin(b) + q * (1.0 + e)
+            s_ab[e] = -dsig * dvn1 / ainf
+        h = -b / steps
+        th = b
+        for _ in range(4 * steps):
+            if y[1] > -stop * q:
+                break
+            k1 = _stone_rhs(th, y, s_ab[0], s_ab[1], g)
+            k2 = _stone_rhs(th + 0.5 * h, y + 0.5 * h * k1, s_ab[0], s_ab[1], g)
+            k3 = _stone_rhs(th + 0.5 * h, y + 0.5 * h * k2, s_ab[0], s_ab[1], g)
+            k4 = _stone_rhs(th + h, y + h * k3, s_ab[0], s_ab[1], g)
+            y = y + h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+            th += h
+        d = _stone_rhs(th, y, s_ab[0], s_ab[1], g)
+        step = -y[1] / d[1]
+        yc = y + step * d
+        thc = th + step
+        eps = -yc[3] / (yc[6] - yc[3])
+        u1 = yc[2] + eps * (yc[5] - yc[2])
+        s1 = s_ab[0] + eps * (s_ab[1] - s_ab[0])
+        a2c = 0.5 * (g - 1.0) * (1.0 - yc[0] * yc[0])
+        p_ratio = (1.0 + 2.0 * g / (g + 1.0) * (mn * mn - 1.0)) * (a2c / a2s) ** (g / (g - 1.0))  # p_c / p_inf
+        k_cp = (-g * yc[0] * u1 / a2c - s1) * p_ratio / (0.5 * g * mach * mach)  # dCp / dalpha, windward ray
+        theta_out[k], cna_out[k] = thc, k_cp / (2.0 * np.tan(thc))
+    return theta_out, cna_out
+
+
+def yawed_cone_table(mach, gamma=1.4, points=160, thin_points=32):
+    """(theta, dCN/dalpha exact, dCN/dalpha tangent cone) of attached cones, theta increasing from 0 (slender limit 2
+    exact). Tangent cone: d Cp_c / d theta / (2 tan theta), from the Taylor-Maccoll table."""
+    key = ("yawed", round(mach, 9), gamma)
+    if key not in _TABLES:
+        mu = np.arcsin(1.0 / mach)
+        span = 0.5 * np.pi - 1e-3 - mu
+        wide = span * np.linspace(0.0, 1.0, points + 1)[1:] ** 2
+        thin = np.exp(np.linspace(np.log(1e-6), np.log(wide[0]), thin_points, endpoint=False))
+        theta, cna = _yawed_cones(mu + np.concatenate([thin, wide]), mach, gamma)
+        last = int(np.argmax(theta))  # detachment
+        theta, cna = theta[:last + 1], cna[:last + 1]
+        tab_t, tab_cp = cone_table(mach, gamma)
+        tangent = np.gradient(np.interp(theta, tab_t, tab_cp), theta) / (2.0 * np.tan(theta))
+        _TABLES[key] = (theta, cna, tangent)
+    return _TABLES[key]
 
 
 IMPACTS = ("wedge", "cone")

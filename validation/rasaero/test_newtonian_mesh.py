@@ -26,7 +26,7 @@ def lst(g, typ, items):
 
 
 def build(tol_mm, work):
-    flight_b, si_b, mesh_b = a.flight_block(), a.newtonian_block(), a.newtonian_mesh_block()
+    flight_b, si_b, mesh_b = a.flight_block(), a.newtonian_block(), a.local_inclination_mesh_block()
     g = Graph()
     body = rk.body(g)
     whole = rk.boolean(g, "union", [body] + rk.fins(g), "Hobby Rocket")

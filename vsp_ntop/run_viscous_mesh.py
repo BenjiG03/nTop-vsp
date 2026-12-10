@@ -1,5 +1,5 @@
 """Skin-friction forces and moments at every flight condition, summed over the exposed faces of an OpenVSP model's
-wings, bodies or both (``run_newtonian_mesh model_faces`` lists them).
+wings, bodies or both (``run_local_inclination model_faces`` lists them).
 
     python -m vsp_ntop.run_viscous_mesh SETTINGS_FILE
 
@@ -17,7 +17,7 @@ import pandas as pd
 from . import mesh_kernels as mk
 from .common import DriverError, Log, Settings, main_wrapper, write_table
 from .flight import Flight
-from .run_newtonian_mesh import CP_MAX_MODES, MM, cp_max, faces_kept, frame, model_mesh, read_stl
+from .run_local_inclination import CP_MAX_MODES, MM, cp_max, faces_kept, frame, model_mesh, read_stl
 
 HEADER = ("Mach", "Altitude", "AoA", "Beta", "CA", "CY", "CN", "Cl", "Cm", "Cn", "Sref", "Bref", "Cref", "Xref", "Yref",
           "Zref")

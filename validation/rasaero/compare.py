@@ -36,7 +36,7 @@ from rasaero_ref import RASAero  # noqa: E402
 sys.path.insert(0, rk.ROOT)
 from vsp_ntop import run_database as db  # noqa: E402
 from vsp_ntop.flight import Flight  # noqa: E402
-from vsp_ntop.run_newtonian_mesh import cp_max_stagnation  # noqa: E402
+from vsp_ntop.run_local_inclination import cp_max_stagnation  # noqa: E402
 
 KEYS = ("CA", "CY", "CN", "Cl", "Cm", "Cn")
 SCORED = ("CA", "CY", "CN", "Cm", "Cn")

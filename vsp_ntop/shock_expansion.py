@@ -2,7 +2,7 @@
 
 Each cell's surface streamline (the freestream projected on the surface) is traced upstream in the grid's (u, w)
 index space, where the flow direction is constant per cell, so the path crosses cells exactly. A trace stops at a
-pole (tip: tangent cone), a ridge where the upstream directions of two cells meet (leading edge: tangent wedge), a
+pole (tip: tangent cone, or the cone at incidence), a ridge where the upstream directions of two cells meet (leading edge: tangent wedge), a
 stagnation point, or an open grid boundary. On a smooth line of convergence (an attachment line) it slides along the
 grid edge instead. The march carries J = nu + delta and ln(p0 / p_inf) from the start state: isentropic turns keep
 both, compression runs above ``threshold`` take one oblique shock. A ridge too steep for an attached start is sonic
@@ -31,6 +31,7 @@ MAX_CORNERS = 8
 TABLE = 2049  # start-state table points over delta in [-pi/2, pi/2]
 TIP, RIDGE, BOUNDARY, SMOOTH, UNFINISHED = 0, 1, 2, 3, 4
 LEADING = ("auto", "wedge", "cone")
+TIP_STARTS = ("tangent_cone", "cone_at_incidence")
 
 
 class Grid(NamedTuple):
@@ -53,6 +54,7 @@ class Grid(NamedTuple):
     ridge_t: np.ndarray
     pole_lo: np.ndarray  # (N,) the cell's i = 0 edge (pole_hi: i = nu - 1 edge) is degenerate (a tip)
     pole_hi: np.ndarray
+    tip_delta: np.ndarray  # (N,) a tip-row cell's inclination to its tip's axis (flow along the axis); NaN elsewhere
     size: float  # median edge length
 
 
@@ -99,10 +101,15 @@ def grid(surfaces):
         pole_hi = np.zeros((nu - 1, nw), bool)
         pole_lo[0] = np.linalg.norm(D[0] - A[0], axis=-1) <= tol
         pole_hi[-1] = np.linalg.norm(C[-1] - B[-1], axis=-1) <= tol
+        tip = np.full((nu - 1, nw), np.nan)
+        for row, pole in ((0, pole_lo[0]), (-1, pole_hi[-1])):
+            axis = -area[row].sum(0)  # from the tip into the body
+            if pole.all() and np.linalg.norm(axis) > 0.0:
+                tip[row] = np.arcsin(np.clip(-(normal[row] @ (axis / np.linalg.norm(axis))), -1.0, 1.0))
         ii, jj = np.meshgrid(np.arange(nu - 1), np.arange(nw), indexing="ij")
         parts.append((np.full(ii.size, len(shape)), ii.ravel(), jj.ravel(), centroid.reshape(-1, 3), area.reshape(-1, 3),
                       normal.reshape(-1, 3), tu.reshape(-1, 3), tw.reshape(-1, 3), edge_s.ravel(), edge_t.ravel(),
-                      _ridges(dih_s, 0).ravel(), _ridges(dih_t, 1).ravel(), pole_lo.ravel(), pole_hi.ravel(),
+                      _ridges(dih_s, 0).ravel(), _ridges(dih_t, 1).ravel(), pole_lo.ravel(), pole_hi.ravel(), tip.ravel(),
                       np.concatenate([edge_s.ravel(), edge_t.ravel()])))
         shape.append((nu, nw))
         cell0.append(n)
@@ -274,6 +281,7 @@ class Law(NamedTuple):
     J: np.ndarray
     P: np.ndarray
     blunt_at: np.ndarray
+    yaw: np.ndarray  # (TABLE,) exact yawed-cone over tangent-cone dCN/dalpha against the tip's own inclination
     consts: np.ndarray  # mach, gamma, nu_inf, P_inf, J_blunt, P_blunt, match_delta, eps, sonic, cp_floor
 
 
@@ -372,7 +380,9 @@ def law(mach, gamma=1.4, separated="freestream"):
         blunt_at[row] = delta[np.argmax(blunt)] if blunt.any() else 10.0
     floor = {"freestream": 0.0, "gabeaud": -1.0 / m**2}[separated]
     consts = np.array([m, g, _pm(m, g), np.log(_p0(m, g)), j_blunt, np.log(pitot), match_delta, eps, sonic, floor])
-    _LAWS[key] = Law(J, P, blunt_at, consts)
+    theta, exact, tangent = lm.yawed_cone_table(m, g)
+    yaw = np.where((delta > 0.0) & (delta <= theta[-1]), np.interp(delta, theta, exact / tangent), 1.0)
+    _LAWS[key] = Law(J, P, blunt_at, yaw, consts)
     return _LAWS[key]
 
 
@@ -387,6 +397,7 @@ class Trace(NamedTuple):
     corners: np.ndarray  # (N, MAX_CORNERS, 2) compression corners, start first: (delta before, delta after)
     count: np.ndarray  # (N,) corners per cell
     start: np.ndarray  # (N, 3) where each trace stopped
+    start_tip: np.ndarray  # (N,) at a tip start, the start cell's inclination to the tip's axis (NaN elsewhere)
 
 
 @nb.njit(cache=True)
@@ -417,6 +428,7 @@ def _trace_one(c0, shape, cell0, nodes, node0, surf, ci, cj, U, speed, vlen, del
     sliding = False
     axis, fi, fj, pos = 0, 0, 0, 0.0  # sliding face: axis 0 between (fi, fj), (fi + 1, fj); axis 1 (fi, fj), (fi, fj + 1)
     why, own, side = UNFINISHED, delta[c0], -0.5 * np.pi
+    first = c0  # the start cell, for tips
     while k < max_steps:
         if keep:
             path[k] = (_point(nodes, node0, nw, s, i, j, ls, lt) if not sliding else
@@ -438,6 +450,7 @@ def _trace_one(c0, shape, cell0, nodes, node0, surf, ci, cj, U, speed, vlen, del
                 ni = i + 1 if up else i - 1
                 if ni < 0 or ni > nu - 2:
                     why, own = (TIP if (pole_hi[cur] if up else pole_lo[cur]) else BOUNDARY), delta[cur]
+                    first = cur
                     break
                 nb_ = _cell(cell0, nw, s, ni, j)
                 if (U[nb_, 0] < 0.0) if up else (U[nb_, 0] > 0.0):
@@ -502,7 +515,7 @@ def _trace_one(c0, shape, cell0, nodes, node0, surf, ci, cj, U, speed, vlen, del
                 if ni < 0 or ni > nu - 2:
                     why, own = BOUNDARY, 0.5 * (delta[a] + delta[b])
                     if (pole_hi[a] and pole_hi[b]) if step > 0 else (pole_lo[a] and pole_lo[b]):
-                        why = TIP
+                        why, first = TIP, a
                     break
                 fi = ni
                 a2, b2 = _cell(cell0, nw, s, fi, fj), _cell(cell0, nw, s, fi, fj + 1)
@@ -551,7 +564,7 @@ def _trace_one(c0, shape, cell0, nodes, node0, surf, ci, cj, U, speed, vlen, del
     if inside and rec_d[0] - before > threshold and nc < MAX_CORNERS:
         corners[nc, 0], corners[nc, 1] = before, rec_d[0]
         nc += 1
-    return why, own, side, total, nc, stop, k
+    return why, own, side, total, nc, first, stop, k
 
 
 @nb.njit(parallel=True, cache=True)
@@ -563,15 +576,16 @@ def _trace(shape, cell0, nodes, node0, surf, ci, cj, U, speed, vlen, delta, edge
     length, count = np.zeros(n), np.zeros(n, np.int64)
     corners = np.zeros((n, MAX_CORNERS, 2))
     start = np.empty((n, 3))
+    cell = np.empty(n, np.int64)
     path = np.empty((1, 3))
     for c0 in nb.prange(n):
         rec_d, rec_l = np.empty(max_steps + 1), np.empty(max_steps + 1)
-        why, own, side, total, nc, stop, _ = _trace_one(
+        why, own, side, total, nc, cell[c0], stop, _ = _trace_one(
             np.int64(c0), shape, cell0, nodes, node0, surf, ci, cj, U, speed, vlen, delta, edge_s, edge_t, ridge_s,
             ridge_t, pole_lo, pole_hi, corner_rate, threshold, max_steps, rec_d, rec_l, corners[c0], False, path)
         kind[c0], start_delta[c0], side_delta[c0], length[c0], count[c0] = why, own, side, total, nc
         start[c0] = stop
-    return kind, start_delta, side_delta, length, count, corners, start
+    return kind, start_delta, side_delta, length, count, corners, start, cell
 
 
 def _setup(g: Grid, direction, threshold_deg, corner_length, max_steps):
@@ -604,8 +618,9 @@ def trace(g: Grid, direction, threshold_deg=5.0, corner_length=None, max_steps=N
     turning faster than ``threshold`` per ``corner_length`` (default 2 median edges) is a corner; it is a shock if it
     turns more than ``threshold`` in all."""
     args = _setup(g, direction, threshold_deg, corner_length, max_steps)
-    kind, sd, side, length, count, corners, start = _trace(*args)
-    return Trace(kind, sd, side, args[10], length, corners, count, start)
+    kind, sd, side, length, count, corners, start, cell = _trace(*args)
+    return Trace(kind, sd, side, args[10], length, corners, count, start,
+                 np.where(kind == TIP, g.tip_delta[cell], np.nan))
 
 
 def streamline(g: Grid, direction, cell, max_steps=None):
@@ -628,7 +643,8 @@ def _lookup(tab, row, d):
 
 
 @nb.njit(parallel=True, cache=True)
-def _march(kind, start_delta, side_delta, delta, count, corners, J, P, blunt_at, consts, leading, threshold):
+def _march(kind, start_delta, side_delta, delta, count, corners, J, P, blunt_at, consts, leading, threshold, start_tip,
+           yaw, incidence):
     m, g, nu_inf, P_inf, j_blunt, p_blunt, match_delta, eps, sonic, floor = consts
     n = kind.size
     cp, mach = np.empty(n), np.empty(n)
@@ -648,6 +664,16 @@ def _march(kind, start_delta, side_delta, delta, count, corners, J, P, blunt_at,
             Jc, Pc = j_blunt, p_blunt
         else:
             Jc, Pc = _lookup(J, row, sd), _lookup(P, row, sd)
+            dv = start_tip[c]
+            if incidence and kind[c] == TIP and row == 1 and dv > 0.0 and dv < blunt_at[1]:
+                # cone at incidence (TR 1328 first order): the tangent cone's pressure change from the tip's own
+                # inclination dv, scaled to the exact yawed cone's; total pressure uniform, the tip's at dv
+                Pv = _lookup(P, 1, dv)
+                pv = np.exp(Pv) * _state(_lookup(J, 1, dv) - dv, g)[1]
+                ps = np.exp(Pc) * _state(Jc - sd, g)[1]
+                pn = pv + _lookup(yaw, 0, dv) * (ps - pv)
+                qn = min(max(pn / np.exp(Pv), 1e-12), 1.0)
+                Jc, Pc = _ext_nu(_mach_from_q(qn, g), g) + sd, Pv
         if not blunt:
             for k in range(count[c]):
                 d0, d1 = corners[c, k, 0], corners[c, k, 1]
@@ -672,15 +698,21 @@ def _march(kind, start_delta, side_delta, delta, count, corners, J, P, blunt_at,
     return cp, mach
 
 
-def march(t: Trace, mach, gamma=1.4, leading="auto", separated="freestream", threshold_deg=5.0):
-    """(Cp, local Mach) of every cell at freestream ``mach`` along traces ``t``."""
+def march(t: Trace, mach, gamma=1.4, leading="auto", separated="freestream", threshold_deg=5.0,
+          tip_start="tangent_cone"):
+    """(Cp, local Mach) of every cell at freestream ``mach`` along traces ``t``. ``tip_start``: a tip's streamlines
+    start from the tangent cone of their own inclination, or (``cone_at_incidence``) from the cone at incidence:
+    Stone's exact first-order yawed cone about the tip's axis, total pressure uniform (NACA TR 1328)."""
+    if tip_start not in TIP_STARTS:
+        raise ValueError(f"tip_start = {tip_start}: expected one of {', '.join(TIP_STARTS)}")
     lw = law(mach, gamma, separated)
     return _march(t.kind, t.start_delta, t.side_delta, t.delta, t.count, t.corners, lw.J, lw.P, lw.blunt_at, lw.consts,
-                  LEADING.index(leading), np.radians(threshold_deg))
+                  LEADING.index(leading), np.radians(threshold_deg), t.start_tip, lw.yaw[None, :],
+                  tip_start == "cone_at_incidence")
 
 
 def coefficients(g: Grid, conds, axes, ref, gamma=1.4, leading="auto", separated="freestream", threshold_deg=5.0,
-                 corner_length=None, faces=None):
+                 corner_length=None, faces=None, tip_start="tangent_cone"):
     """[CA, CY, CN, Cl, Cm, Cn] (k, 6) per condition (``conds``: Mach, AoA, Beta columns); one trace per flow
     direction, one march per Mach number in it. ``axes`` (x, y, z) of the body in grid axes, ``ref`` (Sref, bref,
     cref, moment point). ``faces`` (cell, centroids, outward vector areas) to sum instead of the cells: each face
@@ -696,6 +728,6 @@ def coefficients(g: Grid, conds, axes, ref, gamma=1.4, leading="auto", separated
         t = trace(g, V[d], threshold_deg, corner_length)
         rows = np.nonzero(d_of == d)[0]
         for m in np.unique(machs[rows]):
-            cp, _ = march(t, m, gamma, leading, separated, threshold_deg)
+            cp, _ = march(t, m, gamma, leading, separated, threshold_deg, tip_start)
             raw[rows[machs[rows] == m]] = cp @ G
     return mk.to_coefficients(raw, R, ref)

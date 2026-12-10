@@ -1,5 +1,5 @@
-"""Modified Newtonian (VSP), Modified Newtonian on Mesh (VSP) and Tangent Wedge on Mesh (VSP) against analytic
-solutions, through ntopcl (see conftest.py)."""
+"""Modified Newtonian (VSP) and Local Inclination on Model and on Mesh (VSP) against analytic solutions, and the
+pressure readers, through ntopcl (see conftest.py)."""
 from __future__ import annotations
 
 import csv
@@ -47,6 +47,16 @@ def test_sphere_drag(table, cp_max):
         assert abs(cl) < 2e-3 * expected and abs(r["CY"]) < 2e-3 * expected
 
 
+@pytest.mark.parametrize("table", ["on_mesh_sphere_modified"], indirect=True)
+def test_sphere_drag_on_mesh(table):
+    """Local Inclination on Mesh on nTop's mesh of the sphere, normals from the sphere: faceting costs under 1%."""
+    for r in by_condition(table):
+        cd, cl = wind(r)
+        expected = 0.5 * cp_max_rayleigh(r["Mach"]) * SPHERE_AREA
+        assert cd == pytest.approx(expected, rel=1e-2), f"Mach {r['Mach']} alpha {r['AoA']}"
+        assert abs(cl) < 1e-2 * expected and abs(r["CY"]) < 1e-2 * expected
+
+
 @pytest.mark.parametrize("table", ["mesh_plate_classical"], indirect=True)
 def test_plate_newtonian(table):
     for r in by_condition(table):
@@ -74,7 +84,7 @@ def test_cp_max_file_only_for_user_defined(results):
 
 @pytest.mark.parametrize("case", ["si_sphere_classical", "mesh_sphere_modified", "mesh_sphere_user",
                                   "mesh_plate_classical", "tw_plate", "tw_cone", "mesh_sphere_export", "se_diamond",
-                                  "se_cone"])
+                                  "se_cone", "on_mesh_sphere_modified"])
 def test_aero_database_matches_table(results, case):
     """Coefficients Contribution -> Aero Database on the same flight condition gives back the table's CL and CD."""
     for key in (case, "db_" + case):
@@ -125,7 +135,7 @@ def _point_map(path):
 
 
 def test_pressure_export_newtonian_sphere(results):
-    """Modified Newtonian on Mesh with Export Pressures: every face centroid of every flight condition case carries
+    """Local Inclination on Model (Modified Newtonian) with Export Pressures: every face centroid of every flight condition case carries
     p = p_inf + q Cp_max max(-n.V, 0)^2, n the sphere's radial normal."""
     from conftest import WORK
     flight = _flight_rows()
@@ -153,7 +163,7 @@ def _reads(results):
     from cases import CASES
     out = results["_json"]
     assert out, "ntopcl wrote no output"
-    comps = out[0]["components"][len(CASES):len(CASES) + 3]  # the three reads; the Aero Fit outputs follow
+    comps = out[0]["components"][len(CASES):len(CASES) + 4]  # the four reads; the Aero Fit outputs follow
 
     def plain(c):
         v = c["value"]
@@ -192,3 +202,16 @@ def test_newtonian_pressure_field(results):
         r = np.sqrt(x * x + y * y + z * z)
         sine = max(-(x * np.cos(a) + z * np.sin(a)) / r, 0.0)
         assert p == pytest.approx(row["Pressure"] + row["Dynamic_Pressure"] * 2.0 * sine * sine, rel=1e-6)
+
+
+def test_surface_cp_reader(results):
+    """Surface Cp (VSP): (p - p_inf) / q of the exported pressures, with the case's flight condition row."""
+    from cases import READ_CASE, READ_ROWS
+    from conftest import WORK
+    rows = _point_map(f"{WORK}/{READ_CASE[0]}.ntvsp.pressure.{READ_CASE[1]}.csv")
+    row = _flight_rows()[READ_CASE[1]]
+    got = _reads(results)[3]
+    n = len(READ_ROWS)
+    for k, i in enumerate(READ_ROWS):
+        assert got[k] == pytest.approx((rows[i][3] - row["Pressure"]) / row["Dynamic_Pressure"], rel=1e-8, abs=1e-10)
+        assert got[n + k] == pytest.approx(list(rows[i][:3]), abs=1e-9)

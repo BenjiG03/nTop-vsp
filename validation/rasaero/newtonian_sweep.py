@@ -23,7 +23,7 @@ from ntopfile import Graph  # noqa: E402
 
 
 def build(tol_mm, fin_tol_mm):
-    blk = a.newtonian_mesh_block()
+    blk = a.local_inclination_mesh_block()
     g = Graph()
     body = rk.body(g)
     whole = rk.boolean(g, "union", [body] + rk.fins(g), "Hobby Rocket")

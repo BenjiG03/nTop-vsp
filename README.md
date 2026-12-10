@@ -82,11 +82,13 @@ Command blocks.
 | Body Lift (VSP) | results path | fuselage normal force: slender-body nose lift, optional viscous crossflow |
 | RASAero II (VSP) | results path | RASAero II on a rocket's OpenVSP model |
 | Modified Newtonian (VSP) | results path | Newtonian forces by nTop Surface Integrals |
-| Modified Newtonian on Mesh (VSP) | results path | the same pressure, summed over an OpenVSP model's faces (much faster) |
-| Tangent Wedge on Mesh (VSP) | results path | oblique shock or Taylor-Maccoll cone windward, Prandtl-Meyer leeward, on an OpenVSP model's faces |
+| Local Inclination on Model (VSP) | results path | Modified Newtonian, tangent wedge or tangent cone on an OpenVSP model's faces |
+| Local Inclination on Mesh (VSP) | results path | the same on any surface mesh |
+| Local Inclination (VSP) | results path | the solver both call, on a faces step's faces |
 | Shock-Expansion on Mesh (VSP) | results path | streamlines traced on OpenVSP's surface grids, marched through expansions and shocks |
 | Modified Newtonian Pressure (VSP) | scalar field | static pressure (Pa) of one case on the body |
 | Surface Pressure (VSP) | Scalar Point Map | exported static pressure (Pa) of one case |
+| Surface Cp (VSP) | Scalar Point Map | the same as Cp = (p − p_inf) / q |
 | Surface Pressure Jump (VSP) | Scalar Point Map | VSPAERO thin-surface pressure jump plus a Reference Pressure |
 | Viscous Correction (VSP) | results path | skin friction at every condition, summed over an OpenVSP model's faces |
 | Aero Coefficients (VSP) | results path | six coefficient lists from anywhere |
@@ -199,22 +201,26 @@ coefficient table. The fitted design is within 1 to 2% of hand-written designs.
 - **Modified Newtonian (VSP)**: Cp = Cp_max max(−n·V, 0)², n the unit gradient of the body's field; one Surface
   Integral per component. Cp_max: Rayleigh pitot (Modified), 2 (Classical) or a **Cp Max Field**. No
   self-shadowing.
-- **The mesh blocks** (Modified Newtonian on Mesh, Tangent Wedge on Mesh, Viscous Correction) take an **OpenVSP
-  Model**: OpenVSP's CompGeom trims the components, and **Components** picks the exposed wings, bodies (every other
-  component) or both (`run_newtonian_mesh.py model_faces`). Normals are the faces' own, exact on flat faces; on
-  curved bodies give the optional **Body** (its gradient), as faceted OpenVSP noses can double CA. With a Body, the
-  log reports how well its normals match the faces; under half the area within 25° is an error. Needs `VSP_PATH`.
-- **Modified Newtonian on Mesh (VSP)**: the same pressure, summed over the faces.
-- **Tangent Wedge on Mesh (VSP)** (`local_methods.py`): windward **Tangent Wedge** (exact oblique shock) or **Tangent
-  Cone** (Taylor-Maccoll, tabulated per Mach), rising as sin²δ to Cp_max above detachment; leeward Prandtl-Meyer or
-  Newtonian shadow; strongly turned faces blend to **Separated Faces**. Supersonic only. Use it for thin surfaces:
-  on a slender body it over-predicts crossflow lift several times. On the rocket's fins it is within 3% of SU2 at
-  Mach 3 to 5. The faces use Cp tabulated against sin δ per Mach (2 × 2048 points, a node at detachment; within
-  2e-6 of the exact law); the bridge above detachment is exact.
+- **Local Inclination on Model / on Mesh (VSP)** (`run_local_inclination.py`): a faces step, then **Local
+  Inclination (VSP)**, the shared solver. On Model: OpenVSP's CompGeom trims the components and **Components** picks
+  the exposed wings, bodies (every other component) or both (needs `VSP_PATH`); Viscous Correction lists its faces
+  the same way. On Mesh: any nTop mesh, exported to STL. Normals are the faces' own, exact on flat faces; on curved
+  bodies give the optional **Body** (its gradient), as faceted noses can double CA. With a Body, the log reports how
+  well its normals match the faces; under half the area within 25° is an error.
+- **Method** (`local_methods.py`): **Modified Newtonian**, Cp_max sin²δ, shadowed leeward; **Tangent Wedge** (exact
+  oblique shock) or **Tangent Cone** (Taylor-Maccoll, tabulated per Mach), rising as sin²δ to Cp_max above
+  detachment, leeward Prandtl-Meyer or Newtonian shadow (**Expansion**), strongly turned faces blending to
+  **Separated Faces**; the tangent methods are supersonic only. The tangent wedge suits thin surfaces: on a slender
+  body it over-predicts crossflow lift several times; on the rocket's fins it is within 3% of SU2 at Mach 3 to 5.
+  Faces use Cp tabulated against sin δ per Mach (2 × 2048 points, a node at detachment; within 2e-6 of the exact
+  law); the bridge above detachment is exact.
 - **Shock-Expansion on Mesh (VSP)** (`run_shock_expansion.py`, `shock_expansion.py`): each cell's surface
   streamline is traced upstream on its component's OpenVSP (u, w) grid (`vspgrid.py`) to a ridge (tangent wedge), a
   tip or stagnation point (tangent cone), then marched through Prandtl-Meyer turns and compression-corner shocks.
-  A sharp ridge past detachment is sonic at the corner, behind a normal shock. Forces sum CompGeom's exposed faces,
+  A sharp ridge past detachment is sonic at the corner, behind a normal shock. **Tip Start**: Tangent Cone (each
+  streamline from the cone of its own inclination) or Cone at Incidence (Stone's first-order yawed cone about the
+  tip's axis, total pressure uniform: NACA TR 1328's first-order method, matched within 0.4%); neither is generally
+  closer to data. Forces sum CompGeom's exposed faces,
   each with its cell's Cp; no junction flow or shadowing. Validation: `validation/shock_expansion/results/REPORT.md`.
 - **Viscous Correction (VSP)**: skin friction at the Newtonian (or freestream) edge state, Eckert laminar, van
   Driest II turbulent, sudden transition, summed over the faces (`run_viscous_mesh.py`); running lengths start at
@@ -232,12 +238,12 @@ skip the per-run Python and numba start-up (about 1 to 2 s).
 
 ## Surface pressures
 
-**Export Pressures** (Off by default) on VSPAERO Analysis and the Modified Newtonian, Tangent Wedge and
-Shock-Expansion on Mesh blocks writes one point map per flight condition case:
+**Export Pressures** (Off by default) on VSPAERO Analysis, Local Inclination and Shock-Expansion on Mesh
+writes one point map per flight condition case:
 `<Case Name>.ntvsp.pressure.<Case>.csv` (p_inf + q Cp, Pa) and, for VSPAERO's thin surfaces,
 `.pressure_jump.<Case>.csv` (q ΔCp), plus `.pressure_faces.csv` (the faces: centroid, outward vector area,
-component; VSPAERO: Centroids only) for Cp Fit. Read them with **Surface Pressure (VSP)** or **Surface Pressure Jump (VSP)**,
-which adds a required **Reference Pressure**. Case numbers are the Case column of
+component; VSPAERO: Centroids only) for Cp Fit. Read them with **Surface Pressure (VSP)**, **Surface Cp (VSP)** (also given the
+Flight Condition) or **Surface Pressure Jump (VSP)**, which adds a required **Reference Pressure**. Case numbers are the Case column of
 `<Flight Condition>.ntvsp.flight.csv`. Modified Newtonian's pressure is the field of **Modified Newtonian Pressure
 (VSP)**; Body Lift exports none.
 
@@ -369,9 +375,9 @@ the **Freestream** (positive is drag). The driver divides by q Sref; the moment 
 PySR, residual fits, the holdout, geometry parameters and the Bayes update against it; `test_cp_fit.py` recovers a
 Cp mix and a Cp_max field on spheroids. The E2E tests (about 2 minutes) run
 `tests/e2e.ntop` with ntopcl: a sphere, a plate, a 15° cone and a diamond wing at Mach 3 and 8, checking the
-Newtonian, on-mesh, tangent and shock-expansion blocks, the database, the pressure export, both readers, Aero Fit
-(stepwise, kriging, Bayes with Known Points) on the plate, Cp Fit and Cp Max Calibration (fed back to Newtonian
-on Mesh) on the sphere's exported pressures and Base Drag against
+Newtonian, local-inclination (model and mesh), shock-expansion blocks, the database, the pressure export, the readers, Aero Fit
+(stepwise, kriging, Bayes with Known Points) on the plate, Cp Fit and Cp Max Calibration (fed back to Local
+Inclination) on the sphere's exported pressures and Base Drag against
 closed-form answers. They need a signed-in nTop and only this repo. ntopcl runs at low priority on half the cores and is stopped
 above 8 GB (`NTOPCL_MAX_THREADS`, `NTOPCL_MEMORY_CAP_GB`). ntopcl may not exit after Run Command blocks; the runners
 stop it once the output is written.

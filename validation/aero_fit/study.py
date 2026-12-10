@@ -80,7 +80,7 @@ class Builder:
     def __init__(self):
         self.g = Graph()
         self.blocks = {k: f() for k, f in (
-            ("flight", a.flight_block), ("tw", a.tangent_wedge_mesh_block), ("newton", a.newtonian_mesh_block),
+            ("flight", a.flight_block), ("li", a.local_inclination_model_block),
             ("fuselage", mb.fuselage_block), ("wing", mb.wing_block), ("model", mb.model_block),
             ("lift", d.body_lift_block),
             ("contribution", bb.coefficients_contribution_block), ("base", fb.base_drag_block),
@@ -145,12 +145,13 @@ class Builder:
         fus, fins, model = shapes
         run = lambda m: {"Working Directory": wd, "Case Name": self.text(f"{tag}_{name}_{m}")}  # noqa: E731
         part = lambda i: lambda g: g.choice(list(a.MESH_COMPONENTS), i)  # noqa: E731  (1 wings, 2 bodies)
-        cone = self.call("tw", {"OpenVSP Model": model, "Components": part(2), "Body": fus, "Flight Condition": fl,
-                                "Impact Method": lambda g: g.choice(list(a.TW_IMPACT), 1), **run("cone")},
+        law = lambda i: lambda g: g.choice(list(a.LI_METHODS), i)  # noqa: E731  (0 Newtonian, 1 wedge, 2 cone)
+        cone = self.call("li", {"OpenVSP Model": model, "Components": part(2), "Body": fus, "Flight Condition": fl,
+                                "Method": law(2), **run("cone")},
                          f"{name} {tag} tangent cone")
         on_fins = {"OpenVSP Model": model, "Components": part(1), "Body": fins, "Flight Condition": fl}
-        wedge = self.call("tw", {**on_fins, **run("wedge")}, f"{name} {tag} tangent wedge")
-        newton = self.call("newton", {**on_fins, **run("newtonian")}, f"{name} {tag} Newtonian")
+        wedge = self.call("li", {**on_fins, "Method": law(1), **run("wedge")}, f"{name} {tag} tangent wedge")
+        newton = self.call("li", {**on_fins, "Method": law(0), **run("newtonian")}, f"{name} {tag} Newtonian")
         lift = self.call("lift", {"OpenVSP Model": model, "Flight Condition": fl, **run("slender")},
                          f"{name} {tag} slender body")
         _, length, _, _ = dims(name)

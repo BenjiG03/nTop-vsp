@@ -16,7 +16,7 @@ from . import vspgrid
 from .common import DriverError, Log, Settings, main_wrapper, openvsp_dir, write_table
 from .flight import Flight, table
 from .geometry import wind_axes
-from .run_newtonian_mesh import HEADER, frame
+from .run_local_inclination import HEADER, frame
 
 SEPARATED = ("freestream", "gabeaud")
 GAMMA = 1.4
@@ -62,6 +62,9 @@ def main(settings_path):
     leading = s.text("leading", "auto").strip().lower()
     separated = s.text("separated", "freestream").strip().lower()
     threshold = s.real("threshold", 5.0)
+    tip_start = s.text("tip_start", "tangent_cone").strip().lower()
+    if tip_start not in se.TIP_STARTS:
+        raise DriverError(f"tip_start = {tip_start}: expected one of {', '.join(se.TIP_STARTS)}")
     if leading not in se.LEADING or separated not in SEPARATED:
         raise DriverError(f"leading = {leading}, separated = {separated}: expected one of {', '.join(se.LEADING)}, and "
                           f"one of {', '.join(SEPARATED)}")
@@ -72,11 +75,11 @@ def main(settings_path):
         raise DriverError(f"shock-expansion needs a supersonic freestream: the flight condition has Mach "
                           f"{', '.join(f'{m:g}' for m in sub)} in [Mach Min, Mach Max); set Mach Min above 1")
     g, faces, owner = model_faces(s, base, components, log)
-    log(f"shock-expansion ({components}; leading edges {leading}, separated faces {separated}, shocks above "
+    log(f"shock-expansion ({components}; leading edges {leading}, tips {tip_start}, separated faces {separated}, shocks above "
         f"{threshold:g} degrees): {len(conds)} of {len(rows)} conditions in Mach [{lo:g}, {hi:g})")
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
     R = np.column_stack(axes)
-    kw = dict(gamma=GAMMA, leading=leading, separated=separated, threshold_deg=threshold)
+    kw = dict(gamma=GAMMA, leading=leading, separated=separated, threshold_deg=threshold, tip_start=tip_start)
     removed = pressure.clear(base)
     c6 = se.coefficients(g, conds, axes, fl.ref, faces=faces, **kw)
     out = pd.DataFrame(c6, columns=HEADER[3:9])
@@ -89,7 +92,8 @@ def main(settings_path):
         pressure.write_faces(base, centroid, vec, owner)
         cases = pressure.cases_at(fl, conds)
         for (m, a, b), at in cases.groupby(["Mach", "AoA", "Beta"]):
-            cp = se.march(se.trace(g, R @ wind_axes(a, b)[0], threshold), m, GAMMA, leading, separated, threshold)[0]
+            cp = se.march(se.trace(g, R @ wind_axes(a, b)[0], threshold), m, GAMMA, leading, separated, threshold,
+                           tip_start)[0]
             for row in at.itertuples():
                 pressure.write(base, row.Case, centroid, row.Pressure + row.Dynamic_Pressure * cp[cell])
         log(f"pressures (Pa) at the {len(cell)} exposed face centroids of flight condition cases "

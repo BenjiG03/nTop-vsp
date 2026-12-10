@@ -3,7 +3,7 @@
     .venv/Scripts/python validation/local_methods/validate.py
 
 Every method runs its own solver code on the same OpenVSP grid (Newtonian, wedge and cone through
-``run_newtonian_mesh``, shock-expansion through ``shock_expansion``). Exact: a diamond wing at midspan (2D
+``run_local_inclination``, shock-expansion through ``shock_expansion``). Exact: a diamond wing at midspan (2D
 shock-expansion) and cones (Taylor-Maccoll). TR 1328 (Syvertson and Dennis, 1957): ogive pressures (Figure 6) and
 ogive-cylinder dCN/dalpha (Table I), digitized in data/. Models in runs/local_methods; plots and REPORT.md in results/.
 """
@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(ROOT, "validation", "shock_expansion"))
 import analytic as ref  # noqa: E402
 import models as md  # noqa: E402
 
-from vsp_ntop import run_newtonian_mesh as nm  # noqa: E402
+from vsp_ntop import run_local_inclination as nm  # noqa: E402
 from vsp_ntop import shock_expansion as se  # noqa: E402
 from vsp_ntop import vspgrid  # noqa: E402
 from vsp_ntop.common import find_openvsp, run_vspscript  # noqa: E402
@@ -36,9 +36,11 @@ VSP = os.environ["VSP_PATH"]
 WORK = os.path.join(ROOT, "runs", "local_methods").replace("\\", "/")
 OUT = os.path.join(HERE, "results")
 DATA = os.path.join(HERE, "data")
-METHODS = ("Modified Newtonian", "Tangent wedge", "Tangent cone", "Shock-expansion")
+SE_CI = "Shock-expansion, cone at incidence"
+METHODS = ("Modified Newtonian", "Tangent wedge", "Tangent cone", "Shock-expansion", SE_CI)
+LAW = {"Modified Newtonian": "newtonian", "Tangent wedge": "tangent_wedge", "Tangent cone": "tangent_cone"}
 COLOR = dict(zip(METHODS, CATEGORICAL))
-WIDTH = dict(zip(METHODS, (3.6, 2.8, 2.1, 1.4)))  # narrowing, so coincident curves stay visible
+WIDTH = dict(zip(METHODS, (3.6, 2.8, 2.1, 1.4, 1.0)))  # narrowing, so coincident curves stay visible
 AXES = tuple(np.eye(3))
 N_W = 64
 DIAMOND_TC = 0.08
@@ -65,24 +67,26 @@ def model(name, lines):
     return se.grid([P for *_, P in vspgrid.model_grids(path, log=lambda m: None)])
 
 
+def tip_start(method):
+    return "cone_at_incidence" if method == SE_CI else "tangent_cone"
+
+
 def cell_cp(g, method, mach, alpha):
     """Cp of every cell of ``g`` by ``method`` at ``mach``, ``alpha`` (deg)."""
-    if method == "Shock-expansion":
-        return se.march(se.trace(g, wind_axes(alpha, 0.0)[0]), mach)[0]
+    if method.startswith("Shock-expansion"):
+        return se.march(se.trace(g, wind_axes(alpha, 0.0)[0]), mach, tip_start=tip_start(method))[0]
     c = {"Mach": mach, "AoA": alpha, "Beta": 0.0}
     if method == "Modified Newtonian":
         return nm.face_cp(g.normal, None, c, "modified")
-    return nm.face_cp(g.normal, None, c, "modified", method="tangent_wedge",
-                      impact="wedge" if method == "Tangent wedge" else "cone")
+    return nm.face_cp(g.normal, None, c, "modified", method=LAW[method])
 
 
 def forces(g, method, conds, ref_):
     """[CA, CN] per row of ``conds`` (Mach, AoA, Beta)."""
-    if method == "Shock-expansion":
-        return se.coefficients(g, conds, AXES, ref_)[:, [0, 2]]
-    kw = {} if method == "Modified Newtonian" else {
-        "method": "tangent_wedge", "impact": "wedge" if method == "Tangent wedge" else "cone"}
-    return nm.coefficients(g.centroid, g.area, g.normal, None, conds, "modified", AXES, ref_, **kw)[["CA", "CN"]].to_numpy()
+    if method.startswith("Shock-expansion"):
+        return se.coefficients(g, conds, AXES, ref_, tip_start=tip_start(method))[:, [0, 2]]
+    return nm.coefficients(g.centroid, g.area, g.normal, None, conds, "modified", AXES, ref_,
+                           method=LAW[method])[["CA", "CN"]].to_numpy()
 
 
 def style(ax, title, xlabel, ylabel):
@@ -279,12 +283,11 @@ def ogive_cylinders(alpha=1.0):
     say()
     table(["Mach", *METHODS, "TR 1328 first-order", "TR 1328 second-order"], rows)
     say("First-order methods have no pressure recovery, so their slope grows with afterbody length (TR 1328's own "
-        "first-order column too). TR 1328's first-order method (eq. 20 with eta = 0) starts each meridian from the exact "
-        "cone at incidence (its Figure 4) with surface total pressure uniform around the cone (Ferri); this solver "
-        "starts each meridian from the tangent cone at delta_v + alpha cos(phi), so both the start pressure and its total "
-        "pressure vary with phi. Downstream both carry the perturbation by eq. 17. A 1D march of each start reproduces "
-        "TR 1328's column within 0.05 and this solver's slopes within 0.2% on all 20 cases; the tangent-cone pressure "
-        "adds 26% (Mach 3) to 9% (Mach 6.28), the total-pressure term 0 to 7%.")
+        "first-order column too). Shock-expansion differs from TR 1328's first-order method only at the tip: Tip Start "
+        "Tangent Cone starts each meridian from the cone of its own inclination (total pressure varying around the "
+        "tip), Cone at Incidence from Stone's yawed cone with uniform total pressure, as TR 1328 (eq. 17, 20). The "
+        "latter reproduces TR 1328's first-order column within 0.4% on all 20 cases; the former is 9% (Mach 6.28) to "
+        "26% (Mach 3) higher.")
     say()
     say("![Ogive-cylinder slope](tr1328_ogive_cylinder_slope.png)")
     say()

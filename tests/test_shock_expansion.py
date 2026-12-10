@@ -7,6 +7,7 @@ import pytest
 
 from analytic import (cone, cp, expand, normal_shock_total, oblique, p0_p, polyline_distance, shock_expansion_2d,
                       surface_streamline)
+from vsp_ntop import local_methods as lm
 from vsp_ntop import shock_expansion as se
 from vsp_ntop.geometry import wind_axes
 
@@ -114,3 +115,33 @@ def test_coefficients_one_trace_per_direction():
     up = [cp(shock_expansion_2d(m, th - a, d), m) for d in (th - a, -th - a)]
     cn = 0.5 * (lo[0] + lo[1] - up[0] - up[1])
     assert out[0, 2] == pytest.approx(cn, rel=1e-6)
+
+
+# Kopal's exact yawed cones (NACA TR 1328 Figure 4): dCN/dalpha at alpha 0, per radian on base area
+KOPAL = [(3.0, 10.0, 1.820), (3.0, 18.0, 1.720), (5.0, 6.0, 1.865), (5.0, 16.0, 1.800), (10.0, 2.0, 1.885),
+         (10.0, 8.0, 1.925), (10.0, 20.0, 1.775)]
+
+
+@pytest.mark.parametrize("mach, half, want", KOPAL)
+def test_yawed_cone_matches_kopal(mach, half, want):
+    theta, exact, _ = lm.yawed_cone_table(mach)
+    assert np.interp(np.radians(half), theta, exact) == pytest.approx(want, abs=0.012)
+
+
+@pytest.mark.parametrize("mach", [3.0, 6.0])
+def test_cone_at_incidence_tip_start(mach):
+    """A cone's streamlines all start at the tip: with the cone at incidence its dCN/dalpha is Stone's (the tangent
+    cone's is higher); at alpha 0 both starts are the same."""
+    g = body([(0.0, 0.0), (1.0, np.tan(CONE_ANGLE))], [24], n_w=64)
+    side = np.abs(g.normal[:, 0]) < 0.99
+    facet = np.arctan(np.tan(CONE_ANGLE) * np.cos(np.pi / 64))
+    t0 = se.trace(g, wind_axes(0.0, 0.0)[0])
+    np.testing.assert_allclose(se.march(t0, mach)[0], se.march(t0, mach, tip_start="cone_at_incidence")[0], atol=1e-12)
+    alpha = 0.25
+    t = se.trace(g, wind_axes(alpha, 0.0)[0])
+    base = np.pi * np.tan(facet) ** 2
+    slope = {s: -(se.march(t, mach, tip_start=s)[0][side] @ g.area[side, 2]) / base / np.radians(alpha)
+             for s in se.TIP_STARTS}
+    theta, exact, tangent = lm.yawed_cone_table(mach)
+    assert slope["cone_at_incidence"] == pytest.approx(np.interp(facet, theta, exact), rel=0.01)
+    assert slope["tangent_cone"] == pytest.approx(np.interp(facet, theta, tangent), rel=0.01)

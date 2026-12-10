@@ -19,26 +19,30 @@ DIAMOND_EXACT = ((3.0, 0.0), (8.0, 0.0), (8.0, 10.0))  # (Mach, alpha) below the
 ON_MODEL = {"sphere": (SPHERE_MODEL, 0, True), "plate": (MODEL, 1, False), "cone": (MODEL, 2, True),
             "diamond": (DIAMOND_MODEL, 0, False)}
 USER_CP_MAX = 1.5
+MESH_TOLERANCE = 0.002  # m, Mesh from Implicit Body for Local Inclination on Mesh
 CP_TABLE = "sphere_cfd.csv"  # Cp Fit's reference: CP_WEIGHTS[0] x modified Newtonian + CP_WEIGHTS[1]
 CP_WEIGHTS = (0.9, 0.03)
 SPHERE_EXTENT = (("Model.X_Min", -SPHERE_R), ("Model.Length", 2 * SPHERE_R))  # Cp Max Calibration's x/L frame (m)
 CP_ALIASES = ("Mach = M; AoA = alpha", "x = x_mm; y = y_mm; z = z_mm; Cp = cp")
 DEG = np.radians(1.0)
 
-# (case name, block kind, body, Stagnation Pressure index, extra choice inputs: name -> index)
+# (case name, block kind, body, Stagnation Pressure index, extra choice inputs: name -> index). Kinds: si (Modified
+# Newtonian on the implicit), mesh (Local Inclination on Model), on_mesh (Local Inclination on Mesh), visc, se
 CASES = (
     ("si_sphere_classical", "si", "sphere", 1, {}),
     ("mesh_sphere_modified", "mesh", "sphere", 0, {}),
+    ("on_mesh_sphere_modified", "on_mesh", "sphere", 0, {}),
     ("mesh_sphere_export", "mesh", "sphere", 0, {"Export Pressures": 1}),
     ("mesh_sphere_user", "mesh", "sphere", 2, {}),
     ("mesh_plate_classical", "mesh", "plate", 1, {}),
-    ("tw_plate", "tw", "plate", 0, {}),
-    ("tw_cone", "tw", "cone", 0, {"Impact Method": 1}),
+    ("tw_plate", "mesh", "plate", 0, {"Method": 1}),
+    ("tw_cone", "mesh", "cone", 0, {"Method": 2}),
     ("visc_plate_laminar", "visc", "plate", 0, {"Inviscid Pressure": 1, "Boundary Layer": 1}),
     ("visc_plate_turbulent", "visc", "plate", 0, {"Inviscid Pressure": 1, "Boundary Layer": 0}),
     ("visc_cone_wall", "visc", "cone", 0, {"Boundary Layer": 2, "Wall": 1}),
     ("se_diamond", "se", "diamond", 0, {"Export Pressures": 1}),
     ("se_cone", "se", "cone", 0, {}),
+    ("se_cone_yawed", "se", "cone", 0, {"Tip Start": 1}),
 )
 WALL_T = 300.0  # K, the default Wall Temperature
 TRANSITION_RE = 5e5  # the default Transition Reynolds Number

@@ -1,8 +1,9 @@
-"""Modified Newtonian or tangent-wedge forces and moments summed over the exposed faces of an OpenVSP model's wings,
-bodies or both.
+"""Local inclination (Modified Newtonian, tangent wedge, tangent cone) forces and moments summed over faces: the
+exposed surface of an OpenVSP model's wings, bodies or both, or any triangle mesh.
 
-    python -m vsp_ntop.run_newtonian_mesh model_faces MODEL COMPONENTS VSP_DIR BASE       (step 1, from the block)
-    python -m vsp_ntop.run_newtonian_mesh SETTINGS_FILE                                   (step 2)
+    python -m vsp_ntop.run_local_inclination model_faces MODEL COMPONENTS VSP_DIR BASE   (faces of a model)
+    python -m vsp_ntop.run_local_inclination mesh_faces BASE                             (faces of <BASE>.ntvsp.mesh.stl)
+    python -m vsp_ntop.run_local_inclination SETTINGS_FILE                               (the solve)
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ ALIGNED_DEG = 25.0  # a face is aligned when the Body's normal at its centroid i
 ALIGNED_COS = np.cos(np.radians(ALIGNED_DEG))
 MIN_ALIGNED_SHARE = 0.5  # below this share of the mesh area aligned
 CP_MAX_MODES = ("modified", "classical", "user")
+METHODS = ("newtonian", "tangent_wedge", "tangent_cone")
 COMPONENTS = ("all", "wings", "bodies")  # of an OpenVSP model: Wing components are wings, every other kind a body
 # The Tangent Wedge block's default Body, a sphere 10 km from the origin; the block writes the Body's value at this
 # centre as body_check (metres): -radius when the default is left in place
@@ -169,13 +171,29 @@ def model_faces(model, components, vsp_dir, base):
     xyz, tris, tags = read_tri(base + ".tri")
     tri, part, names = select_faces(xyz, tris, tags, read_tkey(base + ".tkey"), kinds, components)
     write_stl(base + ".ntvsp.mesh.stl", tri / MM)
+    n = _write_faces(base, part, names, components)
+    log(f"{n} faces of {', '.join(names)}, the exposed surface ({components}) of {os.path.basename(model)}")
+    log.close()
+    return n
+
+
+def mesh_faces(base):
+    """The faces of ``<base>.ntvsp.mesh.stl`` (mm, written by nTop's Export Mesh), one part "Mesh"."""
+    return _write_faces(base, np.zeros(len(read_stl(base + ".ntvsp.mesh.stl")), int), ["Mesh"], "mesh")
+
+
+def _write_faces(base, part, names, scope):
+    """Each kept face's part (``.mesh_parts.csv``), the part names, the scope (all, wings, bodies or mesh) and the
+    faces' point map for nTop (x, y, z in mm, area)."""
     c, s, kept = faces(base + ".ntvsp.mesh.stl")
+    if not len(c):
+        raise DriverError(f"{base}.ntvsp.mesh.stl has no faces")
     np.savetxt(base + ".ntvsp.mesh_parts.csv", part[kept], fmt="%d")
     with open(base + ".ntvsp.mesh_part_names.txt", "w", encoding="utf-8") as f:
         f.write("".join(n + "\n" for n in names))
+    with open(base + ".ntvsp.mesh_scope.txt", "w", encoding="utf-8") as f:
+        f.write(scope + "\n")
     write_point_map(base + ".ntvsp.mesh_faces.csv", c, np.linalg.norm(s, axis=1))
-    log(f"{len(c)} faces of {', '.join(names)}, the exposed surface ({components}) of {os.path.basename(model)}")
-    log.close()
     return len(c)
 
 
@@ -216,19 +234,27 @@ def cp_max(mach, mode, gamma=1.4):
     return cp_max_stagnation(mach, gamma) if mode == "modified" else 2.0
 
 
+def _impact(method):
+    """The tangent law's windward shape (wedge or cone), or None for Newtonian."""
+    if method not in METHODS:
+        raise DriverError(f"method = {method}: expected one of {', '.join(METHODS)}")
+    return None if method == "newtonian" else method.split("_")[1]
+
+
 def face_cp(normals, cp_max_field, c, mode, gamma=1.4, method="newtonian", expansion="prandtl_meyer",
-            separated="freestream", impact="wedge"):
+            separated="freestream"):
     """Cp of every face at condition ``c`` (Mach, AoA, Beta; ``normals`` in body axes x aft, y right, z up)."""
     v = wind_axes(c["AoA"], c["Beta"])[0]
     cpm = cp_max_field if mode == "user" else cp_max(c["Mach"], mode, gamma)
-    if method == "tangent_wedge":
+    impact = _impact(method)
+    if impact:
         return lm.tangent_wedge_cp(np.arcsin(np.clip(-(normals @ v), -1.0, 1.0)), c["Mach"], cpm, gamma, expansion,
                                    separated, impact=impact)
     return cpm * np.maximum(-(normals @ v), 0.0) ** 2
 
 
 def coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, axes, ref, gamma=1.4,
-                 method="newtonian", expansion="prandtl_meyer", separated="freestream", impact="wedge"):
+                 method="newtonian", expansion="prandtl_meyer", separated="freestream"):
     """DataFrame of HEADER, one row per condition (``conds``: DataFrame with Mach, AoA, Beta). Lengths in metres,
     areas in m^2."""
     R = np.column_stack(axes)
@@ -239,7 +265,8 @@ def coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, ax
     field = mode == "user"
     cpm_face = np.asarray(cp_max_field, float) if field else np.ones(len(normals))
     cpm_cond = np.array([1.0 if field else cp_max(m, mode, gamma) for m in machs])
-    if method == "tangent_wedge":
+    impact = _impact(method)
+    if impact:
         unique, m_of = np.unique(machs, return_inverse=True)
         laws = [mk.law_table(m, gamma, impact, expansion, separated) for m in unique]
         raw = mk.law_sums(normals, G, V, d_of, np.array([t[2] for t in laws]), np.array([t[0] for t in laws]),
@@ -315,13 +342,21 @@ def unit_normals(gradients, vector_areas, log):
     return n
 
 
+def faces_base(s: Settings, base):
+    """Where the faces are: the ``faces`` setting (the faces step's results base), else ``base``."""
+    f = s.text("faces", "").strip()
+    return os.path.abspath(f) if f else base
+
+
 def model_mesh(s: Settings, base, user_cp_max, log):
-    """Step 1's faces in metres: (centroids, vector areas, unit normals, Cp Max Field or None, component of each
-    face). The normals are the Body's gradient, or the faces' own when the Body is the block's placeholder."""
-    c_mm, s_mm2, _ = faces(base + ".ntvsp.mesh.stl")
-    parts = np.loadtxt(base + ".ntvsp.mesh_parts.csv", dtype=int, ndmin=1)
+    """The faces in metres: (centroids, vector areas, unit normals, Cp Max Field or None, component of each face). The
+    normals are the Body's gradient (nTop's exports under ``base``), or the faces' own when the Body is the block's
+    placeholder."""
+    at = faces_base(s, base)
+    c_mm, s_mm2, _ = faces(at + ".ntvsp.mesh.stl")
+    parts = np.loadtxt(at + ".ntvsp.mesh_parts.csv", dtype=int, ndmin=1)
     if len(parts) != len(c_mm):
-        raise DriverError(f"{base}.ntvsp.mesh_parts.csv has {len(parts)} rows for {len(c_mm)} faces")
+        raise DriverError(f"{at}.ntvsp.mesh_parts.csv has {len(parts)} rows for {len(c_mm)} faces")
     cp_max_field, gradient = read_values(base, c_mm, user_cp_max)
     vector_areas = s_mm2 * MM * MM
     normals = unit_normals(None if no_body(s.real("body_check")) else gradient, vector_areas, log)
@@ -343,48 +378,46 @@ def main(settings_path):
     if mode not in CP_MAX_MODES:
         raise DriverError(f"stagnation = {mode}: expected one of {', '.join(CP_MAX_MODES)}")
     method = s.text("method", "newtonian").strip().lower()
-    impact = s.text("impact", "wedge").strip().lower()
+    impact = _impact(method)
     export = s.integer("export_pressure", 0) != 0
     expansion = s.text("expansion", "prandtl_meyer").strip().lower()
     separated = s.text("separated", "freestream").strip().lower()
-    if method not in ("newtonian", "tangent_wedge"):
-        raise DriverError(f"method = {method}: expected newtonian or tangent_wedge")
-    if impact not in ("wedge", "cone"):
-        raise DriverError(f"impact = {impact}: expected wedge or cone")
     if expansion not in ("prandtl_meyer", "shadow") or separated not in ("freestream", "gabeaud"):
         raise DriverError(f"expansion = {expansion}, separated = {separated}: expected prandtl_meyer or shadow, and "
                           "freestream or gabeaud")
-    if method == "tangent_wedge":
+    if impact:
         sub = sorted(set(conds["Mach"][conds["Mach"] <= 1.0]))
         if sub:
-            raise DriverError(f"the tangent wedge needs a supersonic freestream: the flight condition has Mach "
+            raise DriverError(f"the tangent {impact} needs a supersonic freestream: the flight condition has Mach "
                               f"{', '.join(f'{m:g}' for m in sub)} in [Mach Min, Mach Max); set Mach Min above 1")
     stale = base + ".ntvsp.mesh_cp_max.csv"
     if mode != "user" and os.path.isfile(stale):  # left by an earlier User Defined run of this case
         os.remove(stale)
-    components = s.text("components")
+    at = faces_base(s, base)
+    with open(at + ".ntvsp.mesh_scope.txt", encoding="utf-8") as f:
+        components = f.read().strip()
     centroids, vector_areas, normals, cp_max_field, parts = model_mesh(s, base, mode == "user", log)
     closure = np.linalg.norm(vector_areas.sum(axis=0)) / np.linalg.norm(vector_areas, axis=1).sum()
-    law = ("Modified Newtonian" if method == "newtonian" else
+    law = ("Modified Newtonian" if not impact else
            f"tangent {impact} + {'Prandtl-Meyer' if expansion == 'prandtl_meyer' else 'Newtonian shadow'}"
            + (f" (separated faces: {separated})" if expansion == "prandtl_meyer" else ""))
-    log(f"{law} on the OpenVSP model ({components}): {len(centroids)} faces, wetted "
-        f"area {np.linalg.norm(vector_areas, axis=1).sum():.6g} m^2, closure {closure:.1e}; {len(conds)} of "
-        f"{len(rows)} conditions in Mach [{lo:g}, {hi:g}); Cp_max {mode}")
-    if closure > 1e-3 and components == "all":
+    where = "the mesh" if components == "mesh" else f"the OpenVSP model ({components})"
+    log(f"{law} on {where}: {len(centroids)} faces, wetted area {np.linalg.norm(vector_areas, axis=1).sum():.6g} m^2, "
+        f"closure {closure:.1e}; {len(conds)} of {len(rows)} conditions in Mach [{lo:g}, {hi:g}); Cp_max {mode}")
+    if closure > 1e-3 and components in ("all", "mesh"):
         log("note: the mesh is not closed (its vector areas do not sum to zero)")
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
     removed = pressure.clear(base)
     out = coefficients(centroids, vector_areas, normals, cp_max_field, conds, mode, axes, fl.ref, method=method,
-                       expansion=expansion, separated=separated, impact=impact)
+                       expansion=expansion, separated=separated)
     if export:
         R = np.column_stack(axes)
-        names = read_part_names(base)
+        names = read_part_names(at)
         pressure.write_faces(base, centroids, vector_areas, [names[p] for p in parts])
         cases = pressure.cases_at(fl, conds)
         for (m, a, b), at in cases.groupby(["Mach", "AoA", "Beta"]):
             cp = face_cp(normals @ R, cp_max_field, {"Mach": m, "AoA": a, "Beta": b}, mode, method=method,
-                         expansion=expansion, separated=separated, impact=impact)
+                         expansion=expansion, separated=separated)
             for row in at.itertuples():
                 pressure.write(base, row.Case, centroids, row.Pressure + row.Dynamic_Pressure * cp)
         log(f"pressures (Pa) at the {len(centroids)} face centroids of flight condition cases "
@@ -397,19 +430,20 @@ def main(settings_path):
     log.close()
 
 
-def _model_faces_main():
-    if len(sys.argv) != 6:
-        sys.stderr.write("usage: python -m vsp_ntop.run_newtonian_mesh model_faces MODEL COMPONENTS VSP_DIR BASE\n")
+def _faces_main(step, args):
+    usage = {"model_faces": "model_faces MODEL COMPONENTS VSP_DIR BASE", "mesh_faces": "mesh_faces BASE"}[step]
+    if len(args) != {"model_faces": 4, "mesh_faces": 1}[step]:
+        sys.stderr.write(f"usage: python -m vsp_ntop.run_local_inclination {usage}\n")
         sys.exit(2)
     try:
-        print(f"{model_faces(*sys.argv[2:6])} faces")
+        print(f"{(model_faces if step == 'model_faces' else mesh_faces)(*args)} faces")
     except DriverError as e:
         sys.stderr.write(f"ERROR: {e}\n")
         sys.exit(1)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "model_faces":
-        _model_faces_main()
+    if len(sys.argv) > 1 and sys.argv[1] in ("model_faces", "mesh_faces"):
+        _faces_main(sys.argv[1], sys.argv[2:])
     else:
         main_wrapper(main)

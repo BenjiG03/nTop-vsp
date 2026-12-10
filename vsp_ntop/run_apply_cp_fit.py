@@ -15,7 +15,7 @@ from . import geometry_params as GP
 from . import pressure
 from .common import DriverError, Log, Settings, main_wrapper, write_table
 from .run_fit import case_parameters, parse_cases
-from .run_newtonian_mesh import HEADER
+from .run_local_inclination import HEADER
 
 
 def main(settings_path):

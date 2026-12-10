@@ -60,3 +60,26 @@ def test_cone_at_zero_incidence(table):
             expected = cp(cone(r["Mach"], facet)[1], r["Mach"]) * base
             assert r["CA"] == pytest.approx(expected, rel=2e-3), f"Mach {r['Mach']}"
             assert abs(r["CN"]) < 1e-4 * expected
+
+
+@pytest.mark.parametrize("table", ["se_cone_yawed"], indirect=True)
+def test_cone_at_incidence_tip_start(table, results, tmp_path):
+    """Tip Start = Cone at Incidence reaches the solver: the same as the tangent cone at alpha 0, and at incidence the
+    in-process solver's normal force on the case's own OpenVSP grid."""
+    import os
+    from cases import MODEL
+    from conftest import VSP, WORK
+    from vsp_ntop import shock_expansion as se
+    from vsp_ntop import vspgrid
+    from vsp_ntop.geometry import wind_axes
+    tangent = {(r["Mach"], r["AoA"]): r for r in by_condition(results["se_cone"])}
+    surfaces = vspgrid.model_grids(os.path.join(WORK, MODEL), "bodies", VSP, str(tmp_path),
+                                   lambda m: None)
+    g = se.grid([x.nodes for x in surfaces])
+    base = np.pi * (CONE_LENGTH * np.tan(np.radians(CONE_HALF_ANGLE))) ** 2
+    for r in by_condition(table):
+        if r["AoA"] == 0.0:
+            assert r["CA"] == pytest.approx(tangent[(r["Mach"], 0.0)]["CA"], rel=1e-9)
+            continue
+        cp = se.march(se.trace(g, wind_axes(r["AoA"], 0.0)[0]), r["Mach"], tip_start="cone_at_incidence")[0]
+        assert r["CN"] * SREF / base == pytest.approx(-(cp @ g.area[:, 2]) / base, rel=5e-3),             f"Mach {r['Mach']} alpha {r['AoA']}"

@@ -1,0 +1,7922 @@
+[
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M2_a2",
+"method": "Tangent Wedge",
+"cn_err_pct": 804.3595429116307,
+"xcp_shift_mm": -77.49431831433628,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.188865,
+"Cm": -2.4548212037037036
+},
+"method_values": {
+"CN": 1.7080186507200512,
+"CA": 0.1441028244811897,
+"Cm": -19.749266465154772
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M2_a2",
+"method": "Tangent Cone",
+"cn_err_pct": 385.0810422173048,
+"xcp_shift_mm": -56.454294526835724,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.188865,
+"Cm": -2.4548212037037036
+},
+"method_values": {
+"CN": 0.9161483103837127,
+"CA": 0.05217811462244401,
+"Cm": -10.950085121262772
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M2_a2",
+"method": "TW + Shadow",
+"cn_err_pct": 444.51012594384247,
+"xcp_shift_mm": -142.7940514119025,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.188865,
+"Cm": -2.4548212037037036
+},
+"method_values": {
+"CN": 1.0283890493638381,
+"CA": 0.1436642017359235,
+"Cm": -10.647345606014714
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M2_a2",
+"method": "TC + Shadow",
+"cn_err_pct": 25.23162524951705,
+"xcp_shift_mm": -279.92121467880753,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.188865,
+"Cm": -2.4548212037037036
+},
+"method_values": {
+"CN": 0.23651870902750038,
+"CA": 0.05173949187717787,
+"Cm": -1.8481642621226952
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M2_a2",
+"method": "Mod. Newtonian",
+"cn_err_pct": -54.11203744584449,
+"xcp_shift_mm": -368.33404978572753,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.188865,
+"Cm": -2.4548212037037036
+},
+"method_values": {
+"CN": 0.0866663004779058,
+"CA": 0.022560024680994772,
+"Cm": -0.5353165192645475
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M2_a2",
+"method": "Shock-Expansion",
+"cn_err_pct": 484.641830659997,
+"xcp_shift_mm": -67.38564811681283,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.188865,
+"Cm": -2.4548212037037036
+},
+"method_values": {
+"CN": 1.1041837934760035,
+"CA": -0.012807860843318728,
+"Cm": -12.974020132847153
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M2_a2",
+"method": "Slender Body",
+"cn_err_pct": -63.1309020941098,
+"xcp_shift_mm": -576.2969365658416,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.188865,
+"Cm": -2.4548212037037036
+},
+"method_values": {
+"CN": 0.06963282175995954,
+"CA": 0.0,
+"Cm": -0.1619374355136272
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M3_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 558.1177788268905,
+"xcp_shift_mm": 107.913904079453,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323615,
+"Cm": -3.055481574074074
+},
+"method_values": {
+"CN": 2.1297678499506416,
+"CA": 0.09662727145533997,
+"Cm": -24.364807532040402
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M3_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 302.5448949903178,
+"xcp_shift_mm": 116.84950172109359,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323615,
+"Cm": -3.055481574074074
+},
+"method_values": {
+"CN": 1.3026956619229169,
+"CA": 0.046520533334666304,
+"Cm": -15.118561741766529
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M3_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 312.73415354453846,
+"xcp_shift_mm": 51.51926275248991,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323615,
+"Cm": -3.055481574074074
+},
+"method_values": {
+"CN": 1.335669630993158,
+"CA": 0.09669616828920359,
+"Cm": -13.885325542383555
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M3_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 57.161269707962134,
+"xcp_shift_mm": -17.30152192701314,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323615,
+"Cm": -3.055481574074074
+},
+"method_values": {
+"CN": 0.5085974429654216,
+"CA": 0.04658943016852982,
+"Cm": -4.639079752109697
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M3_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -23.31768390434038,
+"xcp_shift_mm": -77.07204116093061,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323615,
+"Cm": -3.055481574074074
+},
+"method_values": {
+"CN": 0.24815547723296885,
+"CA": 0.026849597700822535,
+"Cm": -1.9888316471055667
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M3_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 369.45858746661077,
+"xcp_shift_mm": 107.73700762230419,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323615,
+"Cm": -3.055481574074074
+},
+"method_values": {
+"CN": 1.5192384078300722,
+"CA": 0.01853906576588215,
+"Cm": -17.37529841433008
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M3_a4",
+"method": "Slender Body",
+"cn_err_pct": -57.090085843353734,
+"xcp_shift_mm": -384.27088035749574,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323615,
+"Cm": -3.055481574074074
+},
+"method_values": {
+"CN": 0.1388629186980308,
+"CA": 0.0,
+"Cm": -0.32293829796837276
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M4_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 416.89099124021203,
+"xcp_shift_mm": 207.98788151129077,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.307409,
+"Cm": -2.2854849074074073
+},
+"method_values": {
+"CN": 1.5889694272616233,
+"CA": 0.07667974903559721,
+"Cm": -17.933583832587182
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M4_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 230.65939715076448,
+"xcp_shift_mm": 210.84456117758316,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.307409,
+"Cm": -2.2854849074074073
+},
+"method_values": {
+"CN": 1.0164767461871935,
+"CA": 0.042096615612829714,
+"Cm": -11.526033459343124
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M4_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 234.52782325550365,
+"xcp_shift_mm": 151.86796727568333,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.307409,
+"Cm": -2.2854849074074073
+},
+"method_values": {
+"CN": 1.0283686361915112,
+"CA": 0.07672954792393201,
+"Cm": -10.537735770628831
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M4_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 48.29622916605669,
+"xcp_shift_mm": 87.76173095792677,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.307409,
+"Cm": -2.2854849074074073
+},
+"method_values": {
+"CN": 0.4558759551170832,
+"CA": 0.042146414501164506,
+"Cm": -4.130185397384775
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M4_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -17.616042039981373,
+"xcp_shift_mm": 31.308474593299934,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.307409,
+"Cm": -2.2854849074074073
+},
+"method_values": {
+"CN": 0.25325570132531366,
+"CA": 0.027401424993092786,
+"Cm": -2.029707178829829
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M4_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 268.91052356589455,
+"xcp_shift_mm": 205.61223057146992,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.307409,
+"Cm": -2.2854849074074073
+},
+"method_values": {
+"CN": 1.1340641513886807,
+"CA": 0.027652349685657343,
+"Cm": -12.749495444939273
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M4_a4",
+"method": "Slender Body",
+"cn_err_pct": -54.82795926663474,
+"xcp_shift_mm": -275.89036460326525,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.307409,
+"Cm": -2.2854849074074073
+},
+"method_values": {
+"CN": 0.1388629186980308,
+"CA": 0.0,
+"Cm": -0.32293829796837276
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 297.711028059146,
+"xcp_shift_mm": 225.2965642854786,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323343,
+"Cm": -2.249235462962963
+},
+"method_values": {
+"CN": 1.2859707694572844,
+"CA": 0.06583847866825177,
+"Cm": -14.310731485633477
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 162.99942996360244,
+"xcp_shift_mm": 223.74128023054544,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323343,
+"Cm": -2.249235462962963
+},
+"method_values": {
+"CN": 0.850390246827211,
+"CA": 0.039470733912846924,
+"Cm": -9.438946863181597
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 165.2373969797782,
+"xcp_shift_mm": 169.72899576599758,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323343,
+"Cm": -2.249235462962963
+},
+"method_values": {
+"CN": 0.8576265565163242,
+"CA": 0.06587745650604011,
+"Cm": -8.661444967608402
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 30.52579888423528,
+"xcp_shift_mm": 109.24566722169357,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323343,
+"Cm": -2.249235462962963
+},
+"method_values": {
+"CN": 0.4220460338862529,
+"CA": 0.03950971175063528,
+"Cm": -3.7896603451564763
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -20.933724427949628,
+"xcp_shift_mm": 57.1464514177149,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323343,
+"Cm": -2.249235462962963
+},
+"method_values": {
+"CN": 0.2556552674229348,
+"CA": 0.027661050068050034,
+"Cm": -2.0489384005118323
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 182.5808309940121,
+"xcp_shift_mm": 221.92802589104218,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323343,
+"Cm": -2.249235462962963
+},
+"method_values": {
+"CN": 0.9137053363609685,
+"CA": 0.03035106568028875,
+"Cm": -10.111034587154617
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a4",
+"method": "Slender Body",
+"cn_err_pct": -57.053989510201,
+"xcp_shift_mm": -250.0523877788503,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.323343,
+"Cm": -2.249235462962963
+},
+"method_values": {
+"CN": 0.1388629186980308,
+"CA": 0.0,
+"Cm": -0.32293829796837276
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 133.9204598827222,
+"xcp_shift_mm": 69.07152029433735,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.141607,
+"Cm": -11.292498796296297
+},
+"method_values": {
+"CN": 2.6704523444533486,
+"CA": 0.07723560607953839,
+"Cm": -29.831246659231795
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 65.47564250527978,
+"xcp_shift_mm": 68.40053336863889,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.141607,
+"Cm": -11.292498796296297
+},
+"method_values": {
+"CN": 1.8890815181352494,
+"CA": 0.0500599109890159,
+"Cm": -21.079190186540597
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 67.93306658465855,
+"xcp_shift_mm": 34.72144140587204,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.141607,
+"Cm": -11.292498796296297
+},
+"method_values": {
+"CN": 1.917135643445123,
+"CA": 0.0794072055124764,
+"Cm": -20.196537909896556
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -0.5117507927829057,
+"xcp_shift_mm": 9.973625571495745,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.141607,
+"Cm": -11.292498796296297
+},
+"method_values": {
+"CN": 1.135764817127035,
+"CA": 0.05223151042195391,
+"Cm": -11.444481437205386
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -31.293832550870736,
+"xcp_shift_mm": -9.15260496889914,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.141607,
+"Cm": -11.292498796296297
+},
+"method_values": {
+"CN": 0.7843544170309811,
+"CA": 0.039065288331511946,
+"Cm": -7.625700796346541
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 64.94860266433761,
+"xcp_shift_mm": 67.33205124650749,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.141607,
+"Cm": -11.292498796296297
+},
+"method_values": {
+"CN": 1.8830647944182648,
+"CA": 0.04020870368926894,
+"Cm": -20.974793326642047
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M5_a8",
+"method": "Slender Body",
+"cn_err_pct": -75.95316805850551,
+"xcp_shift_mm": -408.57297455268736,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.141607,
+"Cm": -11.292498796296297
+},
+"method_values": {
+"CN": 0.274520316722337,
+"CA": 0.0,
+"Cm": -0.6384218672000832
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M6_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 211.7328705096186,
+"xcp_shift_mm": 188.8457947231937,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.350198,
+"Cm": -2.617335185185185
+},
+"method_values": {
+"CN": 1.0916822778672741,
+"CA": 0.05906990972199816,
+"Cm": -11.97686461010031
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M6_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 111.68544353796577,
+"xcp_shift_mm": 183.88695260652815,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.350198,
+"Cm": -2.617335185185185
+},
+"method_values": {
+"CN": 0.7413181895610854,
+"CA": 0.03775987926388973,
+"Cm": -8.064938758415543
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M6_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 113.82289726275366,
+"xcp_shift_mm": 134.11167082653657,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.350198,
+"Cm": -2.617335185185185
+},
+"method_values": {
+"CN": 0.748803509756218,
+"CA": 0.0591018784454453,
+"Cm": -7.4561524761548865
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M6_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 13.775470291101865,
+"xcp_shift_mm": 76.75552068614252,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.350198,
+"Cm": -2.617335185185185
+},
+"method_values": {
+"CN": 0.3984394214500329,
+"CA": 0.03779184798733693,
+"Cm": -3.544226624470086
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M6_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -26.62183498320009,
+"xcp_shift_mm": 29.19161897881696,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.350198,
+"Cm": -2.617335185185185
+},
+"method_values": {
+"CN": 0.25696886632553295,
+"CA": 0.027803177102553853,
+"Cm": -2.059466183731534
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M6_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 120.55089981671104,
+"xcp_shift_mm": 185.35149725520927,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.350198,
+"Cm": -2.617335185185185
+},
+"method_values": {
+"CN": 0.7723648401401257,
+"CA": 0.03107307292878756,
+"Cm": -8.423648515983317
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M6_a4",
+"method": "Slender Body",
+"cn_err_pct": -60.3473124637974,
+"xcp_shift_mm": -278.0072202177482,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.350198,
+"Cm": -2.617335185185185
+},
+"method_values": {
+"CN": 0.1388629186980308,
+"CA": 0.0,
+"Cm": -0.32293829796837276
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 128.66005056846785,
+"xcp_shift_mm": 115.53933541474157,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.37511799999999995,
+"Cm": -3.1986324074074073
+},
+"method_values": {
+"CN": 0.8577450084914251,
+"CA": 0.051216406304546054,
+"Cm": -9.149240558729236
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 61.783327000633626,
+"xcp_shift_mm": 105.85344560960903,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.37511799999999995,
+"Cm": -3.1986324074074073
+},
+"method_values": {
+"CN": 0.6068783805782367,
+"CA": 0.035721489432512105,
+"Cm": -6.364486661486868
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 64.94666630201846,
+"xcp_shift_mm": 63.18983445866331,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.37511799999999995,
+"Cm": -3.1986324074074073
+},
+"method_values": {
+"CN": 0.6187446356988056,
+"CA": 0.051239810530299225,
+"Cm": -6.000081432570691
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -1.9300572658157322,
+"xcp_shift_mm": 11.512649373256352,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.37511799999999995,
+"Cm": -3.1986324074074073
+},
+"method_values": {
+"CN": 0.3678780077856173,
+"CA": 0.035744893658265275,
+"Cm": -3.2153275353283166
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -31.1464653795558,
+"xcp_shift_mm": -27.677444403563015,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.37511799999999995,
+"Cm": -3.1986324074074073
+},
+"method_values": {
+"CN": 0.25828200199751783,
+"CA": 0.02794525401704522,
+"Cm": -2.0699902544089466
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 61.82523309183641,
+"xcp_shift_mm": 114.09747002347115,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.37511799999999995,
+"Cm": -3.1986324074074073
+},
+"method_values": {
+"CN": 0.6070355778694349,
+"CA": 0.030960084213603904,
+"Cm": -6.458809601799877
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a4",
+"method": "Slender Body",
+"cn_err_pct": -62.98153682360462,
+"xcp_shift_mm": -334.87628360012826,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.37511799999999995,
+"Cm": -3.1986324074074073
+},
+"method_values": {
+"CN": 0.1388629186980308,
+"CA": 0.0,
+"Cm": -0.32293829796837276
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 76.30915044552214,
+"xcp_shift_mm": 32.836252151278245,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0571570000000001,
+"Cm": -10.779872314814813
+},
+"method_values": {
+"CN": 1.8638645255753687,
+"CA": 0.06378948623670326,
+"Cm": -20.13927769620677
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 33.0547609814124,
+"xcp_shift_mm": 27.83228718146438,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0571570000000001,
+"Cm": -10.779872314814813
+},
+"method_values": {
+"CN": 1.4065977195482702,
+"CA": 0.04729452906102354,
+"Cm": -15.068111707009047
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 39.862942764099095,
+"xcp_shift_mm": 5.52726282075389,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0571570000000001,
+"Cm": -10.779872314814813
+},
+"method_values": {
+"CN": 1.4785708898366672,
+"CA": 0.06499719538907242,
+"Cm": -15.228388310661355
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -3.391446700010037,
+"xcp_shift_mm": -13.591489715131388,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0571570000000001,
+"Cm": -10.779872314814813
+},
+"method_values": {
+"CN": 1.021304083809575,
+"CA": 0.048502238213392605,
+"Cm": -10.157222321463554
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -25.04298979383589,
+"xcp_shift_mm": -25.637903273278084,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0571570000000001,
+"Cm": -10.779872314814813
+},
+"method_values": {
+"CN": 0.7924132803851784,
+"CA": 0.039466665328594046,
+"Cm": -7.7040511942831955
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 24.9075870537238,
+"xcp_shift_mm": 35.558945036799855,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0571570000000001,
+"Cm": -10.779872314814813
+},
+"method_values": {
+"CN": 1.3204693000695351,
+"CA": 0.04243218335814447,
+"Cm": -14.33440608598081
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M8_a8",
+"method": "Slender Body",
+"cn_err_pct": -74.03220933859996,
+"xcp_shift_mm": -425.0582728570663,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0571570000000001,
+"Cm": -10.779872314814813
+},
+"method_values": {
+"CN": 0.274520316722337,
+"CA": 0.0,
+"Cm": -0.6384218672000832
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 97.80238363693235,
+"xcp_shift_mm": 76.58718107329474,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.365584,
+"Cm": -3.2776385185185184
+},
+"method_values": {
+"CN": 0.7231338661952428,
+"CA": 0.04692609454179644,
+"Cm": -7.508854234234213
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 44.371127939887444,
+"xcp_shift_mm": 64.13806994008138,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.365584,
+"Cm": -3.2776385185185184
+},
+"method_values": {
+"CN": 0.5277977443677582,
+"CA": 0.034594108270572285,
+"Cm": -5.35885126643067
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 48.97514535588816,
+"xcp_shift_mm": 27.30708382810792,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.365584,
+"Cm": -3.2776385185185184
+},
+"method_values": {
+"CN": 0.5446292953978702,
+"CA": 0.046944460800800426,
+"Cm": -5.158278558771561
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -4.45611034115686,
+"xcp_shift_mm": -19.063120573799722,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.365584,
+"Cm": -3.2776385185185184
+},
+"method_values": {
+"CN": 0.34929317357038514,
+"CA": 0.034612474529576276,
+"Cm": -3.0082755909680117
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -29.183951093221538,
+"xcp_shift_mm": -51.355554628129426,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.365584,
+"Cm": -3.2776385185185184
+},
+"method_values": {
+"CN": 0.258892144235357,
+"CA": 0.028011269378901936,
+"Cm": -2.0748802137416233
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 41.82929814296232,
+"xcp_shift_mm": 79.65241375951354,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.365584,
+"Cm": -3.2776385185185184
+},
+"method_values": {
+"CN": 0.5185052213229674,
+"CA": 0.03051323409357004,
+"Cm": -5.413470084724224
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a4",
+"method": "Slender Body",
+"cn_err_pct": -62.01613891799674,
+"xcp_shift_mm": -358.55439382469456,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.365584,
+"Cm": -3.2776385185185184
+},
+"method_values": {
+"CN": 0.1388629186980308,
+"CA": 0.0,
+"Cm": -0.32293829796837276
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 66.50286637085175,
+"xcp_shift_mm": 20.385019352450172,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.974184,
+"Cm": -9.969701296296295
+},
+"method_values": {
+"CN": 1.6220442837262183,
+"CA": 0.06004592276743746,
+"Cm": -17.212160725358075
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 29.303027563369575,
+"xcp_shift_mm": 14.560155831157886,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.974184,
+"Cm": -9.969701296296295
+},
+"method_values": {
+"CN": 1.2596494060379364,
+"CA": 0.04654848046651629,
+"Cm": -13.230768052997426
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 38.47698494437748,
+"xcp_shift_mm": -2.632183356411929,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.974184,
+"Cm": -9.969701296296295
+},
+"method_values": {
+"CN": 1.3490206310105344,
+"CA": 0.060947464596729464,
+"Cm": -13.739984917656772
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a8",
+"method": "TC + Shadow",
+"cn_err_pct": 1.2771461368958237,
+"xcp_shift_mm": -18.523317540225094,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.974184,
+"Cm": -9.969701296296295
+},
+"method_values": {
+"CN": 0.9866257533222572,
+"CA": 0.04745002229580816,
+"Cm": -9.758592245296219
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -18.46661344753937,
+"xcp_shift_mm": -27.628319270192264,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.974184,
+"Cm": -9.969701296296295
+},
+"method_values": {
+"CN": 0.7942852064522231,
+"CA": 0.03955989783925063,
+"Cm": -7.7222505538969255
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 19.597800578200975,
+"xcp_shift_mm": 27.341262684617504,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.974184,
+"Cm": -9.969701296296295
+},
+"method_values": {
+"CN": 1.1651026375847415,
+"CA": 0.042528881103913146,
+"Cm": -12.513457868452413
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M10_a8",
+"method": "Slender Body",
+"cn_err_pct": -71.82048599419237,
+"xcp_shift_mm": -427.0486888539805,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.974184,
+"Cm": -9.969701296296295
+},
+"method_values": {
+"CN": 0.274520316722337,
+"CA": 0.0,
+"Cm": -0.6384218672000832
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M15_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 56.36758163275481,
+"xcp_shift_mm": 0.17187303094726758,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8544780000000001,
+"Cm": -8.77906851851852
+},
+"method_values": {
+"CN": 1.3361265841839307,
+"CA": 0.055885113620031616,
+"Cm": -13.731869801285349
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M15_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 26.963596156575488,
+"xcp_shift_mm": -5.216282430376737,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8544780000000001,
+"Cm": -8.77906851851852
+},
+"method_values": {
+"CN": 1.0848759971667832,
+"CA": 0.04576486933876572,
+"Cm": -11.041424440843159
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M15_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 40.15265018418957,
+"xcp_shift_mm": -14.666846175737419,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8544780000000001,
+"Cm": -8.77906851851852
+},
+"method_values": {
+"CN": 1.1975735622408594,
+"CA": 0.05639826510255404,
+"Cm": -11.978826315717047
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M15_a8",
+"method": "TC + Shadow",
+"cn_err_pct": 10.748664708009791,
+"xcp_shift_mm": -24.7836009105489,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8544780000000001,
+"Cm": -8.77906851851852
+},
+"method_values": {
+"CN": 0.9463229752237079,
+"CA": 0.046278020821288096,
+"Cm": -9.28838095527482
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M15_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -6.827504687646202,
+"xcp_shift_mm": -29.80394735997959,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8544780000000001,
+"Cm": -8.77906851851852
+},
+"method_values": {
+"CN": 0.7961384744950946,
+"CA": 0.03965220107472471,
+"Cm": -7.740268515271918
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M15_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 16.911007763523745,
+"xcp_shift_mm": 16.914600367177627,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8544780000000001,
+"Cm": -8.77906851851852
+},
+"method_values": {
+"CN": 0.9989788409176025,
+"CA": 0.04243286654400012,
+"Cm": -10.576610956312987
+}
+},
+{
+"dataset": "rocket",
+"part": "body",
+"case": "M15_a8",
+"method": "Slender Body",
+"cn_err_pct": -67.87274608330034,
+"xcp_shift_mm": -429.2243169437678,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8544780000000001,
+"Cm": -8.77906851851852
+},
+"method_values": {
+"CN": 0.274520316722337,
+"CA": 0.0,
+"Cm": -0.6384218672000832
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M2_a2",
+"method": "Tangent Wedge",
+"cn_err_pct": 15.588871572912243,
+"xcp_shift_mm": 2.994666448902535,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49063599999999996,
+"Cm": -10.30430537037037
+},
+"method_values": {
+"CN": 0.5671206159304737,
+"CA": 0.1827863852883048,
+"Cm": -11.94208098772344
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M2_a2",
+"method": "Tangent Cone",
+"cn_err_pct": -31.952513196889164,
+"xcp_shift_mm": 5.260339767953155,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49063599999999996,
+"Cm": -10.30430537037037
+},
+"method_values": {
+"CN": 0.33386546735131084,
+"CA": 0.1186657916502034,
+"Cm": -7.044343907333802
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M2_a2",
+"method": "TW + Shadow",
+"cn_err_pct": -34.77658689232332,
+"xcp_shift_mm": -4.399010820406602,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49063599999999996,
+"Cm": -10.30430537037037
+},
+"method_values": {
+"CN": 0.32000954513498053,
+"CA": 0.11231006214158994,
+"Cm": -6.694750669747214
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M2_a2",
+"method": "TC + Shadow",
+"cn_err_pct": -82.31797166212489,
+"xcp_shift_mm": -15.559058574820483,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49063599999999996,
+"Cm": -10.30430537037037
+},
+"method_values": {
+"CN": 0.08675439655581689,
+"CA": 0.048189468503489194,
+"Cm": -1.797013589357572
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M2_a2",
+"method": "Mod. Newtonian",
+"cn_err_pct": -92.19871238873452,
+"xcp_shift_mm": -23.463787104213452,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49063599999999996,
+"Cm": -10.30430537037037
+},
+"method_values": {
+"CN": 0.038275925484408474,
+"CA": 0.023921966984270435,
+"Cm": -0.7872370507526502
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M2_a2",
+"method": "Shock-Expansion",
+"cn_err_pct": 18.265027342657845,
+"xcp_shift_mm": 2.95709442348857,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49063599999999996,
+"Cm": -10.30430537037037
+},
+"method_values": {
+"CN": 0.5802507995529227,
+"CA": 0.17102537141722415,
+"Cm": -12.218164682324344
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M2_a2",
+"method": "VSPAERO VLM",
+"cn_err_pct": -40.98290564491802,
+"xcp_shift_mm": -10.784237081060155,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49063599999999996,
+"Cm": -10.30430537037037
+},
+"method_values": {
+"CN": 0.28955911106,
+"CA": 2.46006e-07,
+"Cm": -6.02347432487
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M3_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 0.9658725140200941,
+"xcp_shift_mm": -0.12840214304446818,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.698221,
+"Cm": -14.686924537037036
+},
+"method_values": {
+"CN": 0.7049649247261162,
+"CA": 0.11451488149041503,
+"Cm": -14.827105226385779
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M3_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -33.62109018039957,
+"xcp_shift_mm": 0.7151660882154829,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.698221,
+"Cm": -14.686924537037036
+},
+"method_values": {
+"CN": 0.4634714879315123,
+"CA": 0.08014538324739105,
+"Cm": -9.755158525027833
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M3_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -38.36561388933109,
+"xcp_shift_mm": -6.600755520438497,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.698221,
+"Cm": -14.686924537037036
+},
+"method_values": {
+"CN": 0.4303442270457736,
+"CA": 0.07612443923745402,
+"Cm": -8.999592128192551
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M3_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -72.95257658375094,
+"xcp_shift_mm": -12.807036343413074,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.698221,
+"Cm": -14.686924537037036
+},
+"method_values": {
+"CN": 0.1888507902511684,
+"CA": 0.04175494099443006,
+"Cm": -3.9276454268346273
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M3_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -84.93784394178351,
+"xcp_shift_mm": -18.354438367348394,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.698221,
+"Cm": -14.686924537037036
+},
+"method_values": {
+"CN": 0.10516713665123978,
+"CA": 0.026482951316597714,
+"Cm": -2.176421498959237
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M3_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 2.4543856856189095,
+"xcp_shift_mm": -0.161602175034659,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.698221,
+"Cm": -14.686924537037036
+},
+"method_values": {
+"CN": 0.7153580362779851,
+"CA": 0.10644672065863299,
+"Cm": -15.04525750655782
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M3_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -32.260530257038965,
+"xcp_shift_mm": -3.3990137506905285,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.698221,
+"Cm": -14.686924537037036
+},
+"method_values": {
+"CN": 0.472971203034,
+"CA": -2.39539e-07,
+"Cm": -9.919073772886
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M4_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 0.10992424568825321,
+"xcp_shift_mm": -1.5137645660713588,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5269159999999999,
+"Cm": -11.081849629629628
+},
+"method_values": {
+"CN": 0.5274952084384107,
+"CA": 0.0870291816025623,
+"Cm": -11.07924416636726
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M4_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -31.57378971314333,
+"xcp_shift_mm": -1.4928950661342242,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5269159999999999,
+"Cm": -11.081849629629628
+},
+"method_values": {
+"CN": 0.36054865019509363,
+"CA": 0.06332950139656726,
+"Cm": -7.572921929373661
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M4_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -35.71116688987293,
+"xcp_shift_mm": -7.483541153468423,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5269159999999999,
+"Cm": -11.081849629629628
+},
+"method_values": {
+"CN": 0.3387481478705571,
+"CA": 0.0619637088825759,
+"Cm": -7.0774467082550405
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M4_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -67.3948808487046,
+"xcp_shift_mm": -13.240817246561392,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5269159999999999,
+"Cm": -11.081849629629628
+},
+"method_values": {
+"CN": 0.1718015896272396,
+"CA": 0.03826402867658099,
+"Cm": -3.5711244712614048
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M4_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -79.63079733930705,
+"xcp_shift_mm": -18.178980682659812,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5269159999999999,
+"Cm": -11.081849629629628
+},
+"method_values": {
+"CN": 0.10732858789161688,
+"CA": 0.02702724309628107,
+"Cm": -2.2211524776499396
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M4_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 0.8510282890678456,
+"xcp_shift_mm": -1.5002033982623288,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5269159999999999,
+"Cm": -11.081849629629628
+},
+"method_values": {
+"CN": 0.5314002042196246,
+"CA": 0.08014897914373374,
+"Cm": -11.161396186555523
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M4_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -27.597465132582787,
+"xcp_shift_mm": -1.4978677296985552,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5269159999999999,
+"Cm": -11.081849629629628
+},
+"method_values": {
+"CN": 0.381500540622,
+"CA": -2.84716e-07,
+"Cm": -8.012957868924
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 0.6350664848256526,
+"xcp_shift_mm": -2.3008459893767395,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.42681199999999997,
+"Cm": -8.971159074074073
+},
+"method_values": {
+"CN": 0.42952253996521406,
+"CA": 0.07223520313263937,
+"Cm": -9.009830690997878
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -29.212958018587752,
+"xcp_shift_mm": -2.8291697770057453,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.42681199999999997,
+"Cm": -8.971159074074073
+},
+"method_values": {
+"CN": 0.3021275896217052,
+"CA": 0.05407808718266217,
+"Cm": -6.33458906136636
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -32.35852565214028,
+"xcp_shift_mm": -7.822856808370261,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.42681199999999997,
+"Cm": -8.971159074074073
+},
+"method_values": {
+"CN": 0.28870192949358703,
+"CA": 0.054465663854677264,
+"Cm": -6.026400673893124
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -62.206550155553785,
+"xcp_shift_mm": -13.173508659420122,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.42681199999999997,
+"Cm": -8.971159074074073
+},
+"method_values": {
+"CN": 0.16130697915007777,
+"CA": 0.03630854790470001,
+"Cm": -3.3511590442616255
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -74.61516713699267,
+"xcp_shift_mm": -17.50206612947909,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.42681199999999997,
+"Cm": -8.971159074074073
+},
+"method_values": {
+"CN": 0.10834551283925885,
+"CA": 0.02728332284456163,
+"Cm": -2.2421976195959044
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 0.8070097240114649,
+"xcp_shift_mm": -2.221506380226174,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.42681199999999997,
+"Cm": -8.971159074074073
+},
+"method_values": {
+"CN": 0.4302564143432478,
+"CA": 0.06586285941237463,
+"Cm": -9.025856878499189
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -24.998094633937196,
+"xcp_shift_mm": -0.466164836405369,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.42681199999999997,
+"Cm": -8.971159074074073
+},
+"method_values": {
+"CN": 0.320117132331,
+"CA": -2.64477e-07,
+"Cm": -6.72577676952
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 7.862430951971011,
+"xcp_shift_mm": -2.833179935316366,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8345180000000001,
+"Cm": -17.555669259259258
+},
+"method_values": {
+"CN": 0.9001314015317695,
+"CA": 0.07608687409208648,
+"Cm": -18.888745073184765
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a8",
+"method": "Tangent Cone",
+"cn_err_pct": -20.378502063367776,
+"xcp_shift_mm": -2.846718601589373,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8345180000000001,
+"Cm": -17.555669259259258
+},
+"method_values": {
+"CN": 0.6644557321508245,
+"CA": 0.05778719308722545,
+"Cm": -13.943058716788894
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a8",
+"method": "TW + Shadow",
+"cn_err_pct": -20.392937678976942,
+"xcp_shift_mm": -7.121367431194585,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8345180000000001,
+"Cm": -17.555669259259258
+},
+"method_values": {
+"CN": 0.6643352643401553,
+"CA": 0.059631042126683964,
+"Cm": -13.887941910408502
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -48.63387069431574,
+"xcp_shift_mm": -9.499985138391366,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8345180000000001,
+"Cm": -17.555669259259258
+},
+"method_values": {
+"CN": 0.42865959495921024,
+"CA": 0.041331361121823,
+"Cm": -8.94225555401268
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -62.31798078418738,
+"xcp_shift_mm": -11.180657164494733,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8345180000000001,
+"Cm": -17.555669259259258
+},
+"method_values": {
+"CN": 0.31446323311941526,
+"CA": 0.03195439839432976,
+"Cm": -6.550221300769199
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 7.673353743301603,
+"xcp_shift_mm": -2.776270745700458,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8345180000000001,
+"Cm": -17.555669259259258
+},
+"method_values": {
+"CN": 0.8985535181915257,
+"CA": 0.06931675387331847,
+"Cm": -18.856581051563285
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M5_a8",
+"method": "VSPAERO VLM",
+"cn_err_pct": -24.0265105586698,
+"xcp_shift_mm": -1.4319102044182728,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8345180000000001,
+"Cm": -17.555669259259258
+},
+"method_values": {
+"CN": 0.634012444616,
+"CA": -5.25659e-07,
+"Cm": -13.320842514572
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M6_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 1.9340793696908554,
+"xcp_shift_mm": -2.7072621917511697,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.360632,
+"Cm": -7.573919999999999
+},
+"method_values": {
+"CN": 0.36760690911250354,
+"CA": 0.06314207087647511,
+"Cm": -7.70197584111417
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M6_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -26.639061110570992,
+"xcp_shift_mm": -3.6071632304674495,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.360632,
+"Cm": -7.573919999999999
+},
+"method_values": {
+"CN": 0.2645630211357256,
+"CA": 0.04834471378757882,
+"Cm": -5.538626193067904
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M6_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -28.674397599675917,
+"xcp_shift_mm": -7.827134717167155,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.360632,
+"Cm": -7.573919999999999
+},
+"method_values": {
+"CN": 0.25722294644833676,
+"CA": 0.04989050202136509,
+"Cm": -5.364860386537185
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M6_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -57.24753807993845,
+"xcp_shift_mm": -12.793127609308613,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.360632,
+"Cm": -7.573919999999999
+},
+"method_values": {
+"CN": 0.15417905847155638,
+"CA": 0.035093144932468866,
+"Cm": -3.2015107384909314
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M6_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -69.80239969210697,
+"xcp_shift_mm": -16.573393605828187,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.360632,
+"Cm": -7.573919999999999
+},
+"method_values": {
+"CN": 0.10890220994236074,
+"CA": 0.02742350905433198,
+"Cm": -2.2537184005373616
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M6_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 1.722640309056711,
+"xcp_shift_mm": -2.5479912616017373,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.360632,
+"Cm": -7.573919999999999
+},
+"method_values": {
+"CN": 0.3668443921993574,
+"CA": 0.05700726544580398,
+"Cm": -7.687081837679197
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M6_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -24.317455033663126,
+"xcp_shift_mm": 0.986121061060885,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.360632,
+"Cm": -7.573919999999999
+},
+"method_values": {
+"CN": 0.272935475563,
+"CA": -2.38044e-07,
+"Cm": -5.73711962121
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 7.731800571031844,
+"xcp_shift_mm": -3.5028853795490704,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.273359,
+"Cm": -5.733487685185185
+},
+"method_values": {
+"CN": 0.294494572722967,
+"CA": 0.05286399282115831,
+"Cm": -6.15768617185823
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -19.694343910678423,
+"xcp_shift_mm": -4.802709678968085,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.273359,
+"Cm": -5.733487685185185
+},
+"method_values": {
+"CN": 0.21952273842920858,
+"CA": 0.041844803002976654,
+"Cm": -4.584790754599391
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -19.459500693877818,
+"xcp_shift_mm": -7.9315622888116195,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.273359,
+"Cm": -5.733487685185185
+},
+"method_values": {
+"CN": 0.22016470349822254,
+"CA": 0.04473993803220658,
+"Cm": -4.585441645236621
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -46.885645175588074,
+"xcp_shift_mm": -12.183610095635004,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.273359,
+"Cm": -5.733487685185185
+},
+"method_values": {
+"CN": 0.1451928692044642,
+"CA": 0.03372074821402498,
+"Cm": -3.012546227977782
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -59.95789027232175,
+"xcp_shift_mm": -15.083430112523274,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.273359,
+"Cm": -5.733487685185185
+},
+"method_values": {
+"CN": 0.109458710730484,
+"CA": 0.027563645828506886,
+"Cm": -2.2652351187634725
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 7.3010528755125925,
+"xcp_shift_mm": -3.1479799391843244,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.273359,
+"Cm": -5.733487685185185
+},
+"method_values": {
+"CN": 0.2933170851299725,
+"CA": 0.04689393487340945,
+"Cm": -6.134993461954354
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -22.663672363448796,
+"xcp_shift_mm": 2.9744298689454354,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.273359,
+"Cm": -5.733487685185185
+},
+"method_values": {
+"CN": 0.211405811864,
+"CA": -1.91439e-07,
+"Cm": -4.445713483462
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 17.366646796040186,
+"xcp_shift_mm": -3.194860659493088,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.552252,
+"Cm": -11.591803888888888
+},
+"method_values": {
+"CN": 0.6481596542640679,
+"CA": 0.057896946511784945,
+"Cm": -13.566563753849302
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a8",
+"method": "Tangent Cone",
+"cn_err_pct": -8.263466646670558,
+"xcp_shift_mm": -3.7107548043506995,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.552252,
+"Cm": -11.591803888888888
+},
+"method_values": {
+"CN": 0.5066168401744289,
+"CA": 0.04642538780552033,
+"Cm": -10.599105506086016
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a8",
+"method": "TW + Shadow",
+"cn_err_pct": -2.987397007617354,
+"xcp_shift_mm": -6.013428487255396,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.552252,
+"Cm": -11.591803888888888
+},
+"method_values": {
+"CN": 0.535754040277493,
+"CA": 0.05042947698291386,
+"Cm": -11.18584923068026
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -28.617510450328787,
+"xcp_shift_mm": -7.688440865664234,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.552252,
+"Cm": -11.591803888888888
+},
+"method_values": {
+"CN": 0.39421122618785026,
+"CA": 0.03895791827664928,
+"Cm": -8.218390982916969
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -42.47296683770308,
+"xcp_shift_mm": -8.651580569793623,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.552252,
+"Cm": -11.591803888888888
+},
+"method_values": {
+"CN": 0.3176941911794479,
+"CA": 0.03228271442676858,
+"Cm": -6.617521665574267
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 15.415706838818299,
+"xcp_shift_mm": -2.9916575795211884,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.552252,
+"Cm": -11.591803888888888
+},
+"method_values": {
+"CN": 0.6373855493315108,
+"CA": 0.05147332256515925,
+"Cm": -13.343450554661574
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M8_a8",
+"method": "VSPAERO VLM",
+"cn_err_pct": -24.182974548756732,
+"xcp_shift_mm": 2.118875150572194,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.552252,
+"Cm": -11.591803888888888
+},
+"method_values": {
+"CN": 0.418701039395,
+"CA": -3.80203e-07,
+"Cm": -8.804990075584
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 13.354944992681993,
+"xcp_shift_mm": -3.9240548233842674,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223579,
+"Cm": -4.683537870370371
+},
+"method_values": {
+"CN": 0.25343785246518846,
+"CA": 0.0474678889537713,
+"Cm": -5.290605035421724
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -13.26915565946184,
+"xcp_shift_mm": -5.354478585163633,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223579,
+"Cm": -4.683537870370371
+},
+"method_values": {
+"CN": 0.1939119544681318,
+"CA": 0.03843922454178091,
+"Cm": -4.0428442102105855
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -10.819373299592861,
+"xcp_shift_mm": -7.782477620805366,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223579,
+"Cm": -4.683537870370371
+},
+"method_values": {
+"CN": 0.19938915337050328,
+"CA": 0.042034847840445665,
+"Cm": -4.148072468548361
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -37.4434739517372,
+"xcp_shift_mm": -11.407821159950345,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223579,
+"Cm": -4.683537870370371
+},
+"method_values": {
+"CN": 0.1398632553734455,
+"CA": 0.03300618342845526,
+"Cm": -2.900311643337221
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -50.92683741672788,
+"xcp_shift_mm": -13.669566349515435,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223579,
+"Cm": -4.683537870370371
+},
+"method_values": {
+"CN": 0.10971728617205397,
+"CA": 0.027628759713403027,
+"Cm": -2.2705863070534233
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 13.342067279531044,
+"xcp_shift_mm": -3.3366663208250884,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223579,
+"Cm": -4.683537870370371
+},
+"method_values": {
+"CN": 0.2534090606029027,
+"CA": 0.04152111578735674,
+"Cm": -5.29276046858073
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -22.82685749377178,
+"xcp_shift_mm": 4.66191371102741,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223579,
+"Cm": -4.683537870370371
+},
+"method_values": {
+"CN": 0.172542940284,
+"CA": -1.59358e-07,
+"Cm": -3.629329286498
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 16.648574797424722,
+"xcp_shift_mm": -3.078277308358338,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49358100000000005,
+"Cm": -10.347522685185186
+},
+"method_values": {
+"CN": 0.5757552019708769,
+"CA": 0.052932433148400654,
+"Cm": -12.037416735897692
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a8",
+"method": "Tangent Cone",
+"cn_err_pct": -6.589591079052481,
+"xcp_shift_mm": -3.642910686941377,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49358100000000005,
+"Cm": -10.347522685185186
+},
+"method_values": {
+"CN": 0.461056030456102,
+"CA": 0.043323628525186286,
+"Cm": -9.634559810074343
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 1.108121812119478,
+"xcp_shift_mm": -5.23509032355355,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49358100000000005,
+"Cm": -10.347522685185186
+},
+"method_values": {
+"CN": 0.4990504787214775,
+"CA": 0.047918970289295267,
+"Cm": -10.413804834923372
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -22.13004406435778,
+"xcp_shift_mm": -6.55604925000398,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49358100000000005,
+"Cm": -10.347522685185186
+},
+"method_values": {
+"CN": 0.38435130720670224,
+"CA": 0.038310165666080864,
+"Cm": -8.010947909100018
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -35.48279138688345,
+"xcp_shift_mm": -7.2541281994019755,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49358100000000005,
+"Cm": -10.347522685185186
+},
+"method_values": {
+"CN": 0.31844468344470683,
+"CA": 0.032358976216097825,
+"Cm": -6.633154305273339
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 14.216487951735314,
+"xcp_shift_mm": -2.774293272444993,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49358100000000005,
+"Cm": -10.347522685185186
+},
+"method_values": {
+"CN": 0.5637508833970547,
+"CA": 0.0465294705564374,
+"Cm": -11.789613847636074
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M10_a8",
+"method": "VSPAERO VLM",
+"cn_err_pct": -30.764919674177094,
+"xcp_shift_mm": 3.7899821885459914,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.49358100000000005,
+"Cm": -10.347522685185186
+},
+"method_values": {
+"CN": 0.341731201823,
+"CA": -3.1646e-07,
+"Cm": -7.188099997787
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M15_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 10.273223241166395,
+"xcp_shift_mm": -2.7987363577051383,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.44777999999999996,
+"Cm": -9.369470555555555
+},
+"method_values": {
+"CN": 0.4937814390292949,
+"CA": 0.047520146982766805,
+"Cm": -10.306425255091812
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M15_a8",
+"method": "Tangent Cone",
+"cn_err_pct": -8.51504893509829,
+"xcp_shift_mm": -3.2531650863418236,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.44777999999999996,
+"Cm": -9.369470555555555
+},
+"method_values": {
+"CN": 0.40965131387841686,
+"CA": 0.03996605872594724,
+"Cm": -8.546976601829572
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M15_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 2.1788513518153696,
+"xcp_shift_mm": -3.975568285610507,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.44777999999999996,
+"Cm": -9.369470555555555
+},
+"method_values": {
+"CN": 0.45753646058315883,
+"CA": 0.0451567553657466,
+"Cm": -9.539932809150166
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M15_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -16.609420824449252,
+"xcp_shift_mm": -4.7392520158198295,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.44777999999999996,
+"Cm": -9.369470555555555
+},
+"method_values": {
+"CN": 0.37340633543228113,
+"CA": 0.03760266710892704,
+"Cm": -7.780484155887927
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M15_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -28.717741895967063,
+"xcp_shift_mm": -5.098908769732361,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.44777999999999996,
+"Cm": -9.369470555555555
+},
+"method_values": {
+"CN": 0.31918769533823865,
+"CA": 0.03243447788229302,
+"Cm": -6.648631129967464
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M15_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 7.680444322629576,
+"xcp_shift_mm": -2.2836880673723954,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.44777999999999996,
+"Cm": -9.369470555555555
+},
+"method_values": {
+"CN": 0.48217149358787065,
+"CA": 0.04110954991264927,
+"Cm": -10.068696241819916
+}
+},
+{
+"dataset": "rocket",
+"part": "fins",
+"case": "M15_a8",
+"method": "VSPAERO VLM",
+"cn_err_pct": -47.682887257358516,
+"xcp_shift_mm": 6.262908693100144,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.44777999999999996,
+"Cm": -9.369470555555555
+},
+"method_values": {
+"CN": 0.234265567439,
+"CA": -2.20442e-07,
+"Cm": -4.929006545398
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M2_a2",
+"method": "Tangent Wedge",
+"cn_err_pct": 1837.1440488137405,
+"xcp_shift_mm": 466.71631649423193,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08817199999999999,
+"Cm": -0.257442962962963
+},
+"method_values": {
+"CN": 1.7080186507200512,
+"CA": 0.1441028244811897,
+"Cm": -19.749266465154772
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M2_a2",
+"method": "Tangent Cone",
+"cn_err_pct": 939.0467613116554,
+"xcp_shift_mm": 487.7563402817325,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08817199999999999,
+"Cm": -0.257442962962963
+},
+"method_values": {
+"CN": 0.9161483103837127,
+"CA": 0.05217811462244401,
+"Cm": -10.950085121262772
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M2_a2",
+"method": "TW + Shadow",
+"cn_err_pct": 1066.3442468854494,
+"xcp_shift_mm": 401.4165833966657,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08817199999999999,
+"Cm": -0.257442962962963
+},
+"method_values": {
+"CN": 1.0283890493638381,
+"CA": 0.1436642017359235,
+"Cm": -10.647345606014714
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M2_a2",
+"method": "TC + Shadow",
+"cn_err_pct": 168.2469593833648,
+"xcp_shift_mm": 264.2894201297607,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08817199999999999,
+"Cm": -0.257442962962963
+},
+"method_values": {
+"CN": 0.23651870902750038,
+"CA": 0.05173949187717787,
+"Cm": -1.8481642621226952
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M2_a2",
+"method": "Mod. Newtonian",
+"cn_err_pct": -1.7076844373431377,
+"xcp_shift_mm": 175.8765850228407,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08817199999999999,
+"Cm": -0.257442962962963
+},
+"method_values": {
+"CN": 0.0866663004779058,
+"CA": 0.022560024680994772,
+"Cm": -0.5353165192645475
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M2_a2",
+"method": "Shock-Expansion",
+"cn_err_pct": 1152.3066205552825,
+"xcp_shift_mm": 476.8249866917554,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08817199999999999,
+"Cm": -0.257442962962963
+},
+"method_values": {
+"CN": 1.1041837934760035,
+"CA": -0.012807860843318728,
+"Cm": -12.974020132847153
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M2_a2",
+"method": "Slender Body",
+"cn_err_pct": -21.026151431339258,
+"xcp_shift_mm": -32.08630175727336,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08817199999999999,
+"Cm": -0.257442962962963
+},
+"method_values": {
+"CN": 0.06963282175995954,
+"CA": 0.0,
+"Cm": -0.1619374355136272
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M3_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 881.3332150462805,
+"xcp_shift_mm": 418.77875805457984,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.217028,
+"Cm": -0.7997398148148148
+},
+"method_values": {
+"CN": 2.1297678499506416,
+"CA": 0.09662727145533997,
+"Cm": -24.364807532040402
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M3_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 500.24313080474263,
+"xcp_shift_mm": 427.7143556962204,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.217028,
+"Cm": -0.7997398148148148
+},
+"method_values": {
+"CN": 1.3026956619229169,
+"CA": 0.046520533334666304,
+"Cm": -15.118561741766529
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M3_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 515.436547815562,
+"xcp_shift_mm": 362.38411672761674,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.217028,
+"Cm": -0.7997398148148148
+},
+"method_values": {
+"CN": 1.335669630993158,
+"CA": 0.09669616828920359,
+"Cm": -13.885325542383555
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M3_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 134.34646357401886,
+"xcp_shift_mm": 293.5633320481137,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.217028,
+"Cm": -0.7997398148148148
+},
+"method_values": {
+"CN": 0.5085974429654216,
+"CA": 0.04658943016852982,
+"Cm": -4.639079752109697
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M3_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": 14.342608895151244,
+"xcp_shift_mm": 233.79281281419622,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.217028,
+"Cm": -0.7997398148148148
+},
+"method_values": {
+"CN": 0.24815547723296885,
+"CA": 0.026849597700822535,
+"Cm": -1.9888316471055667
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M3_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 600.0195402575116,
+"xcp_shift_mm": 418.601861597431,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.217028,
+"Cm": -0.7997398148148148
+},
+"method_values": {
+"CN": 1.5192384078300722,
+"CA": 0.01853906576588215,
+"Cm": -17.37529841433008
+}
+},
+{
+"dataset": "fuselage h2",
+"part": "body",
+"case": "M3_a4",
+"method": "Slender Body",
+"cn_err_pct": -36.01612755126952,
+"xcp_shift_mm": -73.40602638236889,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.217028,
+"Cm": -0.7997398148148148
+},
+"method_values": {
+"CN": 0.1388629186980308,
+"CA": 0.0,
+"Cm": -0.32293829796837276
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M2_a2",
+"method": "Tangent Wedge",
+"cn_err_pct": 1931.1792730646346,
+"xcp_shift_mm": 465.83105584677486,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08409,
+"Cm": -0.24690296296296296
+},
+"method_values": {
+"CN": 1.7080186507200512,
+"CA": 0.1441028244811897,
+"Cm": -19.749266465154772
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M2_a2",
+"method": "Tangent Cone",
+"cn_err_pct": 989.485444623276,
+"xcp_shift_mm": 486.8710796342754,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08409,
+"Cm": -0.24690296296296296
+},
+"method_values": {
+"CN": 0.9161483103837127,
+"CA": 0.05217811462244401,
+"Cm": -10.950085121262772
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M2_a2",
+"method": "TW + Shadow",
+"cn_err_pct": 1122.9623609987373,
+"xcp_shift_mm": 400.53132274920864,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08409,
+"Cm": -0.24690296296296296
+},
+"method_values": {
+"CN": 1.0283890493638381,
+"CA": 0.1436642017359235,
+"Cm": -10.647345606014714
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M2_a2",
+"method": "TC + Shadow",
+"cn_err_pct": 181.26853255737947,
+"xcp_shift_mm": 263.4041594823036,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08409,
+"Cm": -0.24690296296296296
+},
+"method_values": {
+"CN": 0.23651870902750038,
+"CA": 0.05173949187717787,
+"Cm": -1.8481642621226952
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M2_a2",
+"method": "Mod. Newtonian",
+"cn_err_pct": 3.0637417979614723,
+"xcp_shift_mm": 174.9913243753836,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08409,
+"Cm": -0.24690296296296296
+},
+"method_values": {
+"CN": 0.0866663004779058,
+"CA": 0.022560024680994772,
+"Cm": -0.5353165192645475
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M2_a2",
+"method": "Shock-Expansion",
+"cn_err_pct": 1213.0976257295795,
+"xcp_shift_mm": 475.9397260442983,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08409,
+"Cm": -0.24690296296296296
+},
+"method_values": {
+"CN": 1.1041837934760035,
+"CA": -0.012807860843318728,
+"Cm": -12.974020132847153
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M2_a2",
+"method": "Slender Body",
+"cn_err_pct": -17.192505934166324,
+"xcp_shift_mm": -32.971562404730435,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.08409,
+"Cm": -0.24690296296296296
+},
+"method_values": {
+"CN": 0.06963282175995954,
+"CA": 0.0,
+"Cm": -0.1619374355136272
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M3_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 852.0685608566162,
+"xcp_shift_mm": 384.0188950468977,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223699,
+"Cm": -0.9683174999999999
+},
+"method_values": {
+"CN": 2.1297678499506416,
+"CA": 0.09662727145533997,
+"Cm": -24.364807532040402
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M3_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 482.343086881442,
+"xcp_shift_mm": 392.95449268853827,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223699,
+"Cm": -0.9683174999999999
+},
+"method_values": {
+"CN": 1.3026956619229169,
+"CA": 0.046520533334666304,
+"Cm": -15.118561741766529
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M3_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 497.083416105194,
+"xcp_shift_mm": 327.6242537199346,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223699,
+"Cm": -0.9683174999999999
+},
+"method_values": {
+"CN": 1.335669630993158,
+"CA": 0.09669616828920359,
+"Cm": -13.885325542383555
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M3_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 127.3579421300147,
+"xcp_shift_mm": 258.80346904043154,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223699,
+"Cm": -0.9683174999999999
+},
+"method_values": {
+"CN": 0.5085974429654216,
+"CA": 0.04658943016852982,
+"Cm": -4.639079752109697
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M3_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": 10.932761091005695,
+"xcp_shift_mm": 199.0329498065141,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223699,
+"Cm": -0.9683174999999999
+},
+"method_values": {
+"CN": 0.24815547723296885,
+"CA": 0.026849597700822535,
+"Cm": -1.9888316471055667
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M3_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 579.1440318598081,
+"xcp_shift_mm": 383.84199858974887,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223699,
+"Cm": -0.9683174999999999
+},
+"method_values": {
+"CN": 1.5192384078300722,
+"CA": 0.01853906576588215,
+"Cm": -17.37529841433008
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M3_a4",
+"method": "Slender Body",
+"cn_err_pct": -37.92421124009012,
+"xcp_shift_mm": -108.16588939005102,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.223699,
+"Cm": -0.9683174999999999
+},
+"method_values": {
+"CN": 0.1388629186980308,
+"CA": 0.0,
+"Cm": -0.32293829796837276
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M5_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 142.57918318741827,
+"xcp_shift_mm": 86.26699721650698,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.100858,
+"Cm": -10.538868148148149
+},
+"method_values": {
+"CN": 2.6704523444533486,
+"CA": 0.07723560607953839,
+"Cm": -29.831246659231795
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M5_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 71.60083481568465,
+"xcp_shift_mm": 85.59601029080852,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.100858,
+"Cm": -10.538868148148149
+},
+"method_values": {
+"CN": 1.8890815181352494,
+"CA": 0.0500599109890159,
+"Cm": -21.079190186540597
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M5_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 74.14922210177181,
+"xcp_shift_mm": 51.916918328041675,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.100858,
+"Cm": -10.538868148148149
+},
+"method_values": {
+"CN": 1.917135643445123,
+"CA": 0.0794072055124764,
+"Cm": -20.196537909896556
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M5_a8",
+"method": "TC + Shadow",
+"cn_err_pct": 3.1708737300392142,
+"xcp_shift_mm": 27.169102493665378,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.100858,
+"Cm": -10.538868148148149
+},
+"method_values": {
+"CN": 1.135764817127035,
+"CA": 0.05223151042195391,
+"Cm": -11.444481437205386
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M5_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -28.7506275077275,
+"xcp_shift_mm": 8.042871953270492,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.100858,
+"Cm": -10.538868148148149
+},
+"method_values": {
+"CN": 0.7843544170309811,
+"CA": 0.039065288331511946,
+"Cm": -7.625700796346541
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M5_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 71.05428624021127,
+"xcp_shift_mm": 84.52752816867712,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.100858,
+"Cm": -10.538868148148149
+},
+"method_values": {
+"CN": 1.8830647944182648,
+"CA": 0.04020870368926894,
+"Cm": -20.974793326642047
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M5_a8",
+"method": "Slender Body",
+"cn_err_pct": -75.06305838515621,
+"xcp_shift_mm": -391.3774976305177,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.100858,
+"Cm": -10.538868148148149
+},
+"method_values": {
+"CN": 0.274520316722337,
+"CA": 0.0,
+"Cm": -0.6384218672000832
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M15_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 58.39779499196598,
+"xcp_shift_mm": 2.865651761133904,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8435259999999999,
+"Cm": -8.624466481481482
+},
+"method_values": {
+"CN": 1.3361265841839307,
+"CA": 0.055885113620031616,
+"Cm": -13.731869801285349
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M15_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 28.612040075443247,
+"xcp_shift_mm": -2.5225037001901,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8435259999999999,
+"Cm": -8.624466481481482
+},
+"method_values": {
+"CN": 1.0848759971667832,
+"CA": 0.04576486933876572,
+"Cm": -11.041424440843159
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M15_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 41.97233543967342,
+"xcp_shift_mm": -11.973067445550782,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8435259999999999,
+"Cm": -8.624466481481482
+},
+"method_values": {
+"CN": 1.1975735622408594,
+"CA": 0.05639826510255404,
+"Cm": -11.978826315717047
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M15_a8",
+"method": "TC + Shadow",
+"cn_err_pct": 12.186580523150203,
+"xcp_shift_mm": -22.089822180362262,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8435259999999999,
+"Cm": -8.624466481481482
+},
+"method_values": {
+"CN": 0.9463229752237079,
+"CA": 0.046278020821288096,
+"Cm": -9.28838095527482
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M15_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -5.6177907385078,
+"xcp_shift_mm": -27.110168629792952,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8435259999999999,
+"Cm": -8.624466481481482
+},
+"method_values": {
+"CN": 0.7961384744950946,
+"CA": 0.03965220107472471,
+"Cm": -7.740268515271918
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M15_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 18.42893294546968,
+"xcp_shift_mm": 19.608379097364264,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8435259999999999,
+"Cm": -8.624466481481482
+},
+"method_values": {
+"CN": 0.9989788409176025,
+"CA": 0.04243286654400012,
+"Cm": -10.576610956312987
+}
+},
+{
+"dataset": "fuselage h4",
+"part": "body",
+"case": "M15_a8",
+"method": "Slender Body",
+"cn_err_pct": -67.45561882830677,
+"xcp_shift_mm": -426.53053821358117,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8435259999999999,
+"Cm": -8.624466481481482
+},
+"method_values": {
+"CN": 0.274520316722337,
+"CA": 0.0,
+"Cm": -0.6384218672000832
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 704.4493805942071,
+"xcp_shift_mm": 114.99388992570664,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.5218627129543383,
+"Cm": 4.979419600824591
+},
+"method_values": {
+"CN": -4.1981213619133,
+"CA": 0.13652598313038444,
+"Cm": 48.996878761698035
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": 401.28882260733656,
+"xcp_shift_mm": 141.335759926509,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.5218627129543383,
+"Cm": 4.979419600824591
+},
+"method_values": {
+"CN": -2.616039449395507,
+"CA": 0.04854728696632025,
+"Cm": 31.80830951146809
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": 317.9055216416384,
+"xcp_shift_mm": 42.84973178628604,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.5218627129543383,
+"Cm": 4.979419600824591
+},
+"method_values": {
+"CN": -2.1808930928250336,
+"CA": 0.13903029367777436,
+"Cm": 22.539837681294895
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": 14.744963654762788,
+"xcp_shift_mm": -32.67757645475746,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.5218627129543383,
+"Cm": 4.979419600824591
+},
+"method_values": {
+"CN": -0.5988111803072145,
+"CA": 0.051051597513710335,
+"Cm": 5.351268431064819
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -56.892737066766344,
+"xcp_shift_mm": -87.10566661007869,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.5218627129543383,
+"Cm": 4.979419600824591
+},
+"method_values": {
+"CN": -0.22496073182373305,
+"CA": 0.022740621627301026,
+"Cm": 1.7836145645690709
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 487.6509442886239,
+"xcp_shift_mm": 114.7904866114934,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.5218627129543383,
+"Cm": 4.979419600824591
+},
+"method_values": {
+"CN": -3.0667311605663996,
+"CA": -0.018141698163202394,
+"Cm": 35.780709308561626
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a-4",
+"method": "Slender Body",
+"cn_err_pct": -72.51833162663301,
+"xcp_shift_mm": -389.6444299499982,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.5218627129543383,
+"Cm": 4.979419600824591
+},
+"method_values": {
+"CN": -0.14341658013836733,
+"CA": 0.0,
+"Cm": 0.33358551470237474
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.018452362489987356,
+"Cm": -0.2727820633686143
+},
+"method_values": {
+"CN": 0.027517103112168147,
+"CA": 0.1346545682138674,
+"Cm": -0.06935518626094975
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.018452362489987356,
+"Cm": -0.2727820633686143
+},
+"method_values": {
+"CN": 0.012946929811776748,
+"CA": 0.0460300387471282,
+"Cm": -0.02933591754257283
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.018452362489987356,
+"Cm": -0.2727820633686143
+},
+"method_values": {
+"CN": 0.027517103112168147,
+"CA": 0.1346545682138674,
+"Cm": -0.06935518626094973
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.018452362489987356,
+"Cm": -0.2727820633686143
+},
+"method_values": {
+"CN": 0.012946929811776748,
+"CA": 0.0460300387471282,
+"Cm": -0.02933591754257283
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.018452362489987356,
+"Cm": -0.2727820633686143
+},
+"method_values": {
+"CN": 0.0066476098899960505,
+"CA": 0.019334528899929197,
+"Cm": -0.013878446032943519
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.018452362489987356,
+"Cm": -0.2727820633686143
+},
+"method_values": {
+"CN": -0.23283918973232548,
+"CA": -0.01482804544802582,
+"Cm": 2.94135839798058
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a0",
+"method": "Slender Body",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.018452362489987356,
+"Cm": -0.2727820633686143
+},
+"method_values": {
+"CN": 0.0,
+"CA": 0.0,
+"Cm": 0.0
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 711.9989889110974,
+"xcp_shift_mm": 129.46404095159596,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5492274484857395,
+"Cm": -5.029736034479972
+},
+"method_values": {
+"CN": 4.459721328526422,
+"CA": 0.14276095599365937,
+"Cm": -51.53350842467174
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 322.26426579150245,
+"xcp_shift_mm": 142.11059020062453,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5492274484857395,
+"Cm": -5.029736034479972
+},
+"method_values": {
+"CN": 2.31919125287371,
+"CA": 0.052812304584190235,
+"Cm": -27.342141598988388
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 460.3667234436363,
+"xcp_shift_mm": 89.26285823565604,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5492274484857395,
+"Cm": -5.029736034479972
+},
+"method_values": {
+"CN": 3.077687857332624,
+"CA": 0.14383168128768353,
+"Cm": -33.272433956921574
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 70.63200032404433,
+"xcp_shift_mm": 28.737218485629683,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5492274484857395,
+"Cm": -5.029736034479972
+},
+"method_values": {
+"CN": 0.9371577816799274,
+"CA": 0.05388302987821436,
+"Cm": -9.081067131238443
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -33.610331969304454,
+"xcp_shift_mm": -22.27736627821929,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5492274484857395,
+"Cm": -5.029736034479972
+},
+"method_values": {
+"CN": 0.36463027978314183,
+"CA": 0.024733015376931955,
+"Cm": -3.1887990876141425
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 484.6313186264852,
+"xcp_shift_mm": 128.05080394709876,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5492274484857395,
+"Cm": -5.029736034479972
+},
+"method_values": {
+"CN": 3.210955674340778,
+"CA": -0.020888832008341157,
+"Cm": -37.01958720436426
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a4",
+"method": "Slender Body",
+"cn_err_pct": -73.88757962957288,
+"xcp_shift_mm": -368.9198017741285,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5492274484857395,
+"Cm": -5.029736034479972
+},
+"method_values": {
+"CN": 0.14341658013836733,
+"CA": 0.0,
+"Cm": -0.33358551470237474
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 538.4860776935533,
+"xcp_shift_mm": 110.71332167884032,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.4403960834973604,
+"Cm": -13.727052195463424
+},
+"method_values": {
+"CN": 9.196728456773855,
+"CA": 0.16191435708175592,
+"Cm": -106.50087929442323
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 263.89712528675125,
+"xcp_shift_mm": 120.72921308055618,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.4403960834973604,
+"Cm": -13.727052195463424
+},
+"method_values": {
+"CN": 5.241559940589847,
+"CA": 0.06487328964684558,
+"Cm": -61.67104104705104
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 352.59602278996607,
+"xcp_shift_mm": 82.49492505033265,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.4403960834973604,
+"Cm": -13.727052195463424
+},
+"method_values": {
+"CN": 6.519175386331491,
+"CA": 0.170563249243022,
+"Cm": -72.08733089195887
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a8",
+"method": "TC + Shadow",
+"cn_err_pct": 78.00707038316715,
+"xcp_shift_mm": 59.44131334985957,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.4403960834973604,
+"Cm": -13.727052195463424
+},
+"method_values": {
+"CN": 2.564006870147529,
+"CA": 0.07352218180811212,
+"Cm": -27.25749264458733
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -17.88197682641044,
+"xcp_shift_mm": 37.01547740937144,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.4403960834973604,
+"Cm": -13.727052195463424
+},
+"method_values": {
+"CN": 1.1828247896378388,
+"CA": 0.03825225131693678,
+"Cm": -12.083176945145166
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 342.4505291290104,
+"xcp_shift_mm": 109.37628356569576,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.4403960834973604,
+"Cm": -13.727052195463424
+},
+"method_values": {
+"CN": 6.373040092987614,
+"CA": -0.02263497818875131,
+"Cm": -73.64392322794265
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M2_a8",
+"method": "Slender Body",
+"cn_err_pct": -80.31635007664957,
+"xcp_shift_mm": -389.0194524159853,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.4403960834973604,
+"Cm": -13.727052195463424
+},
+"method_values": {
+"CN": 0.2835225225852707,
+"CA": 0.0,
+"Cm": -0.6594705196224456
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 439.4952365528577,
+"xcp_shift_mm": 208.7827752154389,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.47883071238110025,
+"Cm": 3.684101115781278
+},
+"method_values": {
+"CN": -2.5832688844481506,
+"CA": 0.08939694276723141,
+"Cm": 29.86336571133393
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": 253.88277977435712,
+"xcp_shift_mm": 225.92793577889387,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.47883071238110025,
+"Cm": 3.684101115781278
+},
+"method_values": {
+"CN": -1.6944994353875944,
+"CA": 0.04118699184409047,
+"Cm": 20.126932023699347
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": 190.4900576491482,
+"xcp_shift_mm": 137.05449533370398,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.47883071238110025,
+"Cm": 3.684101115781278
+},
+"method_values": {
+"CN": -1.3909556124376852,
+"CA": 0.09090255458402996,
+"Cm": 14.232257075349468
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": 4.877600870652565,
+"xcp_shift_mm": 67.96171375482828,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.47883071238110025,
+"Cm": 3.684101115781278
+},
+"method_values": {
+"CN": -0.5021861633771527,
+"CA": 0.04269260366088889,
+"Cm": 4.495823387715041
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -50.22904566710524,
+"xcp_shift_mm": 12.66874160815604,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.47883071238110025,
+"Cm": 3.684101115781278
+},
+"method_values": {
+"CN": -0.2383186151910721,
+"CA": 0.024090930941000673,
+"Cm": 1.8895233386588937
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 295.1185225638796,
+"xcp_shift_mm": 207.34253782210686,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.47883071238110025,
+"Cm": 3.684101115781278
+},
+"method_values": {
+"CN": -1.891948836342303,
+"CA": 0.015832521057728557,
+"Cm": 21.82103762356022
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a-4",
+"method": "Slender Body",
+"cn_err_pct": -70.04858367893863,
+"xcp_shift_mm": -289.8700217317635,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.47883071238110025,
+"Cm": 3.684101115781278
+},
+"method_values": {
+"CN": -0.14341658013836733,
+"CA": 0.0,
+"Cm": 0.33358551470237474
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.015542474127944335,
+"Cm": -0.1539562064991984
+},
+"method_values": {
+"CN": 0.018561026366557754,
+"CA": 0.08731061892422029,
+"Cm": -0.04601647120138378
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.015542474127944335,
+"Cm": -0.1539562064991984
+},
+"method_values": {
+"CN": 0.010900238764847237,
+"CA": 0.03839756196700845,
+"Cm": -0.024524276459109855
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.015542474127944335,
+"Cm": -0.1539562064991984
+},
+"method_values": {
+"CN": 0.018561026366557758,
+"CA": 0.08731061892422029,
+"Cm": -0.04601647120138378
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.015542474127944335,
+"Cm": -0.1539562064991984
+},
+"method_values": {
+"CN": 0.010900238764847237,
+"CA": 0.03839756196700845,
+"Cm": -0.024524276459109855
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.015542474127944335,
+"Cm": -0.1539562064991984
+},
+"method_values": {
+"CN": 0.007042336546787487,
+"CA": 0.02048258874092432,
+"Cm": -0.014702530582833889
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.015542474127944335,
+"Cm": -0.1539562064991984
+},
+"method_values": {
+"CN": -0.05266436484354179,
+"CA": 0.015454320373799062,
+"Cm": 0.7575681404482748
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a0",
+"method": "Slender Body",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.015542474127944335,
+"Cm": -0.1539562064991984
+},
+"method_values": {
+"CN": 0.0,
+"CA": 0.0,
+"Cm": 0.0
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 443.5360250589488,
+"xcp_shift_mm": 226.67034117742213,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5147194426101498,
+"Cm": -3.7301841909519675
+},
+"method_values": {
+"CN": 2.797685598568785,
+"CA": 0.0936953593617935,
+"Cm": -32.01845689989146
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 212.1271838658344,
+"xcp_shift_mm": 229.04085986546664,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5147194426101498,
+"Cm": -3.7301841909519675
+},
+"method_values": {
+"CN": 1.6065793010289804,
+"CA": 0.044589799066804096,
+"Cm": -18.457220804333193
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 283.66763533180097,
+"xcp_shift_mm": 186.9391727058898,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5147194426101498,
+"Cm": -3.7301841909519675
+},
+"method_values": {
+"CN": 1.9748119140553881,
+"CA": 0.09434035378421088,
+"Cm": -21.14798550604329
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 52.25879413868941,
+"xcp_shift_mm": 131.41370778498975,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5147194426101498,
+"Cm": -3.7301841909519675
+},
+"method_values": {
+"CN": 0.7837056165155976,
+"CA": 0.04523479348922155,
+"Cm": -7.586749410485049
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -24.952987578408624,
+"xcp_shift_mm": 80.90658937943698,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5147194426101498,
+"Cm": -3.7301841909519675
+},
+"method_values": {
+"CN": 0.386281564031985,
+"CA": 0.02620163050833422,
+"Cm": -3.3781459391686735
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 296.436692996618,
+"xcp_shift_mm": 223.40116055952575,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5147194426101498,
+"Cm": -3.7301841909519675
+},
+"method_values": {
+"CN": 2.040536736494303,
+"CA": 0.017371421737983554,
+"Cm": -23.22963875849956
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a4",
+"method": "Slender Body",
+"cn_err_pct": -72.136941357587,
+"xcp_shift_mm": -265.7358461164722,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5147194426101498,
+"Cm": -3.7301841909519675
+},
+"method_values": {
+"CN": 0.14341658013836733,
+"CA": 0.0,
+"Cm": -0.33358551470237474
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 272.80442618641075,
+"xcp_shift_mm": 143.70833336129596,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.567476651520061,
+"Cm": -13.83779396393065
+},
+"method_values": {
+"CN": 5.843622336305329,
+"CA": 0.1088259030309613,
+"Cm": -67.13933850896503
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 135.8257299826262,
+"xcp_shift_mm": 146.116508618139,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.567476651520061,
+"Cm": -13.83779396393065
+},
+"method_values": {
+"CN": 3.69651325575441,
+"CA": 0.057478733148395585,
+"Cm": -42.635330684329475
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 173.7918083515812,
+"xcp_shift_mm": 117.27809151549792,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.567476651520061,
+"Cm": -13.83779396393065
+},
+"method_values": {
+"CN": 4.291622669685588,
+"CA": 0.11395117730475604,
+"Cm": -47.207363296577824
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a8",
+"method": "TC + Shadow",
+"cn_err_pct": 36.8131121477983,
+"xcp_shift_mm": 94.96685005187925,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.567476651520061,
+"Cm": -13.83779396393065
+},
+"method_values": {
+"CN": 2.1445135891346947,
+"CA": 0.0626040074221903,
+"Cm": -22.70335547194207
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -20.058813857792224,
+"xcp_shift_mm": 74.92259116532301,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.567476651520061,
+"Cm": -13.83779396393065
+},
+"method_values": {
+"CN": 1.2530594277272975,
+"CA": 0.04052362155781132,
+"Cm": -12.800660690115548
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 168.8668217307024,
+"xcp_shift_mm": 140.6269803594285,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.567476651520061,
+"Cm": -13.83779396393065
+},
+"method_values": {
+"CN": 4.214424654312826,
+"CA": 0.02702017711346648,
+"Cm": -48.18045558935852
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M3_a8",
+"method": "Slender Body",
+"cn_err_pct": -81.91216932575522,
+"xcp_shift_mm": -351.11233866003363,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.567476651520061,
+"Cm": -13.83779396393065
+},
+"method_values": {
+"CN": 0.2835225225852707,
+"CA": 0.0,
+"Cm": -0.6594705196224456
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 205.84666375553292,
+"xcp_shift_mm": 192.16773493753215,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.4973854086049791,
+"Cm": 3.8408939318367374
+},
+"method_values": {
+"CN": -1.5212366782251538,
+"CA": 0.06053826519225199,
+"Cm": 17.160812740734027
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": 111.50921046851612,
+"xcp_shift_mm": 199.64351097058454,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.4973854086049791,
+"Cm": 3.8408939318367374
+},
+"method_values": {
+"CN": -1.052015950725994,
+"CA": 0.03517942750849147,
+"Cm": 12.01325476349427
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": 77.9101232420274,
+"xcp_shift_mm": 121.63535123280678,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.4973854086049791,
+"Cm": 3.8408939318367374
+},
+"method_values": {
+"CN": -0.8848989934369799,
+"CA": 0.06137261284759573,
+"Cm": 8.826579866101556
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": -16.427330044990217,
+"xcp_shift_mm": 60.937877174513915,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.4973854086049791,
+"Cm": 3.8408939318367374
+},
+"method_values": {
+"CN": -0.415678265937816,
+"CA": 0.03601377516383497,
+"Cm": 3.6790218888617217
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -50.63765239445338,
+"xcp_shift_mm": 11.145118424235989,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.4973854086049791,
+"Cm": 3.8408939318367374
+},
+"method_values": {
+"CN": -0.24552111433485815,
+"CA": 0.024819010488359786,
+"Cm": 1.9466287822179005
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 120.43699258490821,
+"xcp_shift_mm": 189.46413130316216,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.4973854086049791,
+"Cm": 3.8408939318367374
+},
+"method_values": {
+"CN": -1.0964214362849731,
+"CA": 0.027589973357202226,
+"Cm": 12.31364986741895
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a-4",
+"method": "Slender Body",
+"cn_err_pct": -71.16590522013723,
+"xcp_shift_mm": -291.3936449156836,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.4973854086049791,
+"Cm": 3.8408939318367374
+},
+"method_values": {
+"CN": -0.14341658013836733,
+"CA": 0.0,
+"Cm": 0.33358551470237474
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.017304497689551907,
+"Cm": -0.1130639302556588
+},
+"method_values": {
+"CN": 0.013499713385498553,
+"CA": 0.057726882964279386,
+"Cm": -0.03212440351738317
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.017304497689551907,
+"Cm": -0.1130639302556588
+},
+"method_values": {
+"CN": 0.009467268701087465,
+"CA": 0.032018006299783415,
+"Cm": -0.020862945667782712
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.017304497689551907,
+"Cm": -0.1130639302556588
+},
+"method_values": {
+"CN": 0.013499713385498557,
+"CA": 0.057726882964279386,
+"Cm": -0.03212440351738317
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.017304497689551907,
+"Cm": -0.1130639302556588
+},
+"method_values": {
+"CN": 0.009467268701087465,
+"CA": 0.032018006299783415,
+"Cm": -0.020862945667782712
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.017304497689551907,
+"Cm": -0.1130639302556588
+},
+"method_values": {
+"CN": 0.007255171045292035,
+"CA": 0.02110161645619847,
+"Cm": -0.0151468725569153
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.017304497689551907,
+"Cm": -0.1130639302556588
+},
+"method_values": {
+"CN": 0.007738874233943551,
+"CA": 0.025557460998731726,
+"Cm": 0.003921013887119468
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a0",
+"method": "Slender Body",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.017304497689551907,
+"Cm": -0.1130639302556588
+},
+"method_values": {
+"CN": 0.0,
+"CA": 0.0,
+"Cm": 0.0
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 207.85171681467008,
+"xcp_shift_mm": 201.33840383599681,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5589259914327389,
+"Cm": -4.155823316156878
+},
+"method_values": {
+"CN": 1.7206632603491026,
+"CA": 0.06399502089746378,
+"Cm": -19.209247396534977
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 95.87182854581849,
+"xcp_shift_mm": 194.48370992356774,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5589259914327389,
+"Cm": -4.155823316156878
+},
+"method_values": {
+"CN": 1.0947785596371504,
+"CA": 0.038123660715666995,
+"Cm": -12.082987043138335
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 127.98028832077146,
+"xcp_shift_mm": 162.73961691904333,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5589259914327389,
+"Cm": -4.155823316156878
+},
+"method_values": {
+"CN": 1.2742410867680887,
+"CA": 0.06435405357555464,
+"Cm": -13.314634021297485
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a4",
+"method": "TC + Shadow",
+"cn_err_pct": 16.000400051924025,
+"xcp_shift_mm": 113.90418812319479,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5589259914327389,
+"Cm": -4.155823316156878
+},
+"method_values": {
+"CN": 0.6483563860561598,
+"CA": 0.038482693393757865,
+"Cm": -6.18837366790081
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -28.799907931067136,
+"xcp_shift_mm": 70.73573853090483,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5589259914327389,
+"Cm": -4.155823316156878
+},
+"method_values": {
+"CN": 0.39795582049730593,
+"CA": 0.02699349991874839,
+"Cm": -3.480240747058268
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 121.37897863755663,
+"xcp_shift_mm": 196.32473894241969,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5589259914327389,
+"Cm": -4.155823316156878
+},
+"method_values": {
+"CN": 1.2373446511736346,
+"CA": 0.03016500098918029,
+"Cm": -13.698663019131441
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a4",
+"method": "Slender Body",
+"cn_err_pct": -74.34068511096856,
+"xcp_shift_mm": -275.90669696500436,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5589259914327389,
+"Cm": -4.155823316156878
+},
+"method_values": {
+"CN": 0.14341658013836733,
+"CA": 0.0,
+"Cm": -0.33358551470237474
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 114.11979644193808,
+"xcp_shift_mm": 78.20364751703198,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.7481134410340748,
+"Cm": -17.14139262024829
+},
+"method_values": {
+"CN": 3.7430569415163206,
+"CA": 0.07953437333070981,
+"Cm": -42.12386879487278
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 49.540517220508626,
+"xcp_shift_mm": 74.86519712493237,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.7481134410340748,
+"Cm": -17.14139262024829
+},
+"method_values": {
+"CN": 2.6141378813235865,
+"CA": 0.05228374752770017,
+"Cm": -29.25754843861819
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 68.59265506615795,
+"xcp_shift_mm": 55.34290686182135,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.7481134410340748,
+"Cm": -17.14139262024829
+},
+"method_values": {
+"CN": 2.947190863807722,
+"CA": 0.08228895706332476,
+"Cm": -31.919612442674786
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a8",
+"method": "TC + Shadow",
+"cn_err_pct": 4.013375844728628,
+"xcp_shift_mm": 36.349544361211315,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.7481134410340748,
+"Cm": -17.14139262024829
+},
+"method_values": {
+"CN": 1.818271803614991,
+"CA": 0.05503833126031505,
+"Cm": -19.053292086420225
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -26.152986529093237,
+"xcp_shift_mm": 22.13315827215024,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.7481134410340748,
+"Cm": -17.14139262024829
+},
+"method_values": {
+"CN": 1.290929568287165,
+"CA": 0.041748332222310766,
+"Cm": -13.18752408132204
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 53.01245100476286,
+"xcp_shift_mm": 73.62336115463575,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.7481134410340748,
+"Cm": -17.14139262024829
+},
+"method_values": {
+"CN": 2.6748312224699378,
+"CA": 0.042865605493399524,
+"Cm": -29.875318042361823
+}
+},
+{
+"dataset": "trapezoid",
+"part": "body",
+"case": "M5_a8",
+"method": "Slender Body",
+"cn_err_pct": -83.7812286130838,
+"xcp_shift_mm": -403.9017715532065,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.7481134410340748,
+"Cm": -17.14139262024829
+},
+"method_values": {
+"CN": 0.2835225225852707,
+"CA": 0.0,
+"Cm": -0.6594705196224456
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 18.39150642522491,
+"xcp_shift_mm": 1.3073212164918004,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.9596786306197608,
+"Cm": 20.184433974072665
+},
+"method_values": {
+"CN": -1.1361779876317046,
+"CA": 0.18357154305363696,
+"Cm": 23.924161919178818
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": -27.43525661275288,
+"xcp_shift_mm": 3.6671383538591726,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.9596786306197608,
+"Cm": 20.184433974072665
+},
+"method_values": {
+"CN": -0.6963883356514766,
+"CA": 0.11904976578170182,
+"Cm": 14.694074428099483
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": -30.945346348051185,
+"xcp_shift_mm": -5.776262404885529,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.9596786306197608,
+"Cm": 20.184433974072665
+},
+"method_values": {
+"CN": -0.6627027545462411,
+"CA": 0.11391508513602389,
+"Cm": 13.867403101907733
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": -76.7721093860285,
+"xcp_shift_mm": -12.37945275101697,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.9596786306197608,
+"Cm": 20.184433974072665
+},
+"method_values": {
+"CN": -0.22291310256601757,
+"CA": 0.04939330786408912,
+"Cm": 4.637315610828405
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -89.65482995850661,
+"xcp_shift_mm": -18.307295667403196,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.9596786306197608,
+"Cm": 20.184433974072665
+},
+"method_values": {
+"CN": -0.09928038618948953,
+"CA": 0.02499727252828147,
+"Cm": 2.0544555834947618
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 21.28056061699266,
+"xcp_shift_mm": 1.343775341240871,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.9596786306197608,
+"Cm": 20.184433974072665
+},
+"method_values": {
+"CN": -1.163903623337124,
+"CA": 0.171735734023438,
+"Cm": 24.508758106837266
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a-4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -39.75644985419399,
+"xcp_shift_mm": -12.389083082565321,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.9596786306197608,
+"Cm": 20.184433974072665
+},
+"method_values": {
+"CN": -0.578144477076,
+"CA": 3.1829e-07,
+"Cm": 12.027177381332
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.009817266177056767,
+"Cm": 0.2152956100124002
+},
+"method_values": {
+"CN": 0.0005270780031084381,
+"CA": 0.1824566782843347,
+"Cm": -0.011837619172216408
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.009817266177056767,
+"Cm": 0.2152956100124002
+},
+"method_values": {
+"CN": 0.000579618869212196,
+"CA": 0.11847092136954628,
+"Cm": -0.012861677695198144
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.009817266177056767,
+"Cm": 0.2152956100124002
+},
+"method_values": {
+"CN": -9.177878010273663e-05,
+"CA": 0.1117708014551367,
+"Cm": 0.001788833130528947
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.009817266177056767,
+"Cm": 0.2152956100124002
+},
+"method_values": {
+"CN": -3.923791399903564e-05,
+"CA": 0.04778504454034798,
+"Cm": 0.0007647746075475371
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.009817266177056767,
+"Cm": 0.2152956100124002
+},
+"method_values": {
+"CN": -1.9346340558561993e-05,
+"CA": 0.02356052223637923,
+"Cm": 0.00037707381713855746
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.009817266177056767,
+"Cm": 0.2152956100124002
+},
+"method_values": {
+"CN": -0.0002960522993054671,
+"CA": 0.17081393321088237,
+"Cm": 0.006355691100166339
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a0",
+"method": "VSPAERO VLM",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.009817266177056767,
+"Cm": 0.2152956100124002
+},
+"method_values": {
+"CN": -2.2842578e-05,
+"CA": 5.958e-09,
+"Cm": 0.000509079473
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 31.265321908180145,
+"xcp_shift_mm": -1.2672293076570895,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8661511300544424,
+"Cm": -18.259821343405605
+},
+"method_values": {
+"CN": 1.136956069077304,
+"CA": 0.1835484135730442,
+"Cm": -23.94213208012711
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -19.375329303105303,
+"xcp_shift_mm": 1.075200449512522,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8661511300544424,
+"Cm": -18.259821343405605
+},
+"method_values": {
+"CN": 0.6983314963438263,
+"CA": 0.11904611469012595,
+"Cm": -14.735825389791275
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -23.67753827287119,
+"xcp_shift_mm": -8.354132139928652,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8661511300544424,
+"Cm": -18.259821343405605
+},
+"method_values": {
+"CN": 0.6610678647348955,
+"CA": 0.11388591452843652,
+"Cm": -13.834073891532178
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -74.3181894841561,
+"xcp_shift_mm": -14.974683545010521,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8661511300544424,
+"Cm": -18.259821343405605
+},
+"method_values": {
+"CN": 0.2224432920014226,
+"CA": 0.049383615645518054,
+"Cm": -4.627767201196315
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -88.55800298571222,
+"xcp_shift_mm": -20.915255994866357,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8661511300544424,
+"Cm": -18.259821343405605
+},
+"method_values": {
+"CN": 0.09910498644004914,
+"CA": 0.02499300320203374,
+"Cm": -2.0509029136348738
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 34.27103587844069,
+"xcp_shift_mm": -1.3130539241692532,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8661511300544424,
+"Cm": -18.259821343405605
+},
+"method_values": {
+"CN": 1.1629900945969198,
+"CA": 0.171695392094372,
+"Cm": -24.489372217204778
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -33.25669299067204,
+"xcp_shift_mm": -15.045329884475905,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.8661511300544424,
+"Cm": -18.259821343405605
+},
+"method_values": {
+"CN": 0.578097907897,
+"CA": -3.07014e-07,
+"Cm": -12.02614058655
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 38.65669195968906,
+"xcp_shift_mm": -3.1621537477708443,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.6631048023865498,
+"Cm": -35.116541544573224
+},
+"method_values": {
+"CN": 2.3060061028119136,
+"CA": 0.18737217899101621,
+"Cm": -48.556398802273854
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a8",
+"method": "Tangent Cone",
+"cn_err_pct": -11.596911647906772,
+"xcp_shift_mm": -0.5828201556680597,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.6631048023865498,
+"Cm": -35.116541544573224
+},
+"method_values": {
+"CN": 1.4702360078416872,
+"CA": 0.12087419513041345,
+"Cm": -31.028239040830837
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a8",
+"method": "TW + Shadow",
+"cn_err_pct": -14.360514674738834,
+"xcp_shift_mm": -9.673297519377684,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.6631048023865498,
+"Cm": -35.116541544573224
+},
+"method_values": {
+"CN": 1.424274393183543,
+"CA": 0.12080976889847396,
+"Cm": -29.818487851054115
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -64.61411828233534,
+"xcp_shift_mm": -12.47631889070658,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.6631048023865498,
+"Cm": -35.116541544573224
+},
+"method_values": {
+"CN": 0.5885042982133051,
+"CA": 0.05431178503787101,
+"Cm": -12.290328089610943
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -82.71018392303135,
+"xcp_shift_mm": -15.403498417366336,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.6631048023865498,
+"Cm": -35.116541544573224
+},
+"method_values": {
+"CN": 0.2875477614998673,
+"CA": 0.02926478114037373,
+"Cm": -5.989562455108618
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 38.78285462011397,
+"xcp_shift_mm": -3.133175417858638,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.6631048023865498,
+"Cm": -35.116541544573224
+},
+"method_values": {
+"CN": 2.308104320076259,
+"CA": 0.17381339132379964,
+"Cm": -48.60181850835187
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M2_a8",
+"method": "VSPAERO VLM",
+"cn_err_pct": -31.154949270967258,
+"xcp_shift_mm": -16.85197926153137,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.6631048023865498,
+"Cm": -35.116541544573224
+},
+"method_values": {
+"CN": 1.14496534488,
+"CA": -6.15201e-07,
+"Cm": -23.818687280512
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 5.288793134995884,
+"xcp_shift_mm": -3.288929150461854,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.6685183674924098,
+"Cm": 14.100924113454958
+},
+"method_values": {
+"CN": -0.7038749210185349,
+"CA": 0.11448879111422966,
+"Cm": 14.803822546863955
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": -30.837686567853197,
+"xcp_shift_mm": -2.4439863104441883,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.6685183674924098,
+"Cm": 14.100924113454958
+},
+"method_values": {
+"CN": -0.4623627686765715,
+"CA": 0.08012159515036454,
+"Cm": 9.731599252971247
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": -35.62202065740826,
+"xcp_shift_mm": -9.774733501630863,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.6685183674924098,
+"Cm": 14.100924113454958
+},
+"method_values": {
+"CN": -0.4303786165256951,
+"CA": 0.07611981723602007,
+"Cm": 8.999985637294213
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": -71.74850036025795,
+"xcp_shift_mm": -15.99992791458476,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.6685183674924098,
+"Cm": 14.100924113454958
+},
+"method_values": {
+"CN": -0.18886646418372763,
+"CA": 0.04175262127215489,
+"Cm": 3.927762343401507
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -84.26736872045922,
+"xcp_shift_mm": -21.563870915372263,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.6685183674924098,
+"Cm": 14.100924113454958
+},
+"method_values": {
+"CN": -0.1051755297935862,
+"CA": 0.026481578914677867,
+"Cm": 2.1764465542976335
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 6.9217860133770515,
+"xcp_shift_mm": -3.2724981033538825,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.6685183674924098,
+"Cm": 14.100924113454958
+},
+"method_values": {
+"CN": -0.714791778350356,
+"CA": 0.10647017768548041,
+"Cm": 15.03364222614617
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a-4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -29.246934407322723,
+"xcp_shift_mm": -6.528193118718036,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.6685183674924098,
+"Cm": 14.100924113454958
+},
+"method_values": {
+"CN": -0.472997239051,
+"CA": 5.06229e-07,
+"Cm": 9.919654284923
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.008536538558399219,
+"Cm": 0.19093985399619232
+},
+"method_values": {
+"CN": 0.0002810035352904007,
+"CA": 0.11360297449588544,
+"Cm": -0.006342034888998072
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.008536538558399219,
+"Cm": 0.19093985399619232
+},
+"method_values": {
+"CN": 0.0003092185312654037,
+"CA": 0.0792419521586178,
+"Cm": -0.006891965052825465
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.008536538558399219,
+"Cm": 0.19093985399619232
+},
+"method_values": {
+"CN": -6.118900977579595e-05,
+"CA": 0.07451771155846362,
+"Cm": 0.0011926169403065562
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.008536538558399219,
+"Cm": 0.19093985399619232
+},
+"method_values": {
+"CN": -3.297401380080085e-05,
+"CA": 0.040156689221196064,
+"Cm": 0.0006426867764791038
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.008536538558399219,
+"Cm": 0.19093985399619232
+},
+"method_values": {
+"CN": -2.0495101760888547e-05,
+"CA": 0.024959516209930796,
+"Cm": 0.00039946398287717556
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.008536538558399219,
+"Cm": 0.19093985399619232
+},
+"method_values": {
+"CN": -0.00016953485573631145,
+"CA": 0.10568533352620248,
+"Cm": 0.003660425855305073
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a0",
+"method": "VSPAERO VLM",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.008536538558399219,
+"Cm": 0.19093985399619232
+},
+"method_values": {
+"CN": -1.3869085e-05,
+"CA": 3.391e-09,
+"Cm": 0.000308769482
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 18.975679319845984,
+"xcp_shift_mm": -5.033885423942365,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5918899649225795,
+"Cm": -12.504545550244728
+},
+"method_values": {
+"CN": 0.7042051065926371,
+"CA": 0.11447079662333022,
+"Cm": -14.811721943493934
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -21.71800789681153,
+"xcp_shift_mm": -4.199327111017283,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5918899649225795,
+"Cm": -12.504545550244728
+},
+"method_values": {
+"CN": 0.4633432556002587,
+"CA": 0.08011431111649008,
+"Cm": -9.752775325090532
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -27.463760981117392,
+"xcp_shift_mm": -11.523160027222048,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5918899649225795,
+"Cm": -12.504545550244728
+},
+"method_values": {
+"CN": 0.4293347196850227,
+"CA": 0.076100900031949,
+"Cm": -8.978710517436248
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -68.15744819777552,
+"xcp_shift_mm": -17.764544980929713,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5918899649225795,
+"Cm": -12.504545550244728
+},
+"method_values": {
+"CN": 0.18847286869264068,
+"CA": 0.0417444145251085,
+"Cm": -3.919763899032854
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -82.26195386791501,
+"xcp_shift_mm": -23.34012291042177,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5918899649225795,
+"Cm": -12.504545550244728
+},
+"method_values": {
+"CN": 0.10498971502914878,
+"CA": 0.026477056081244184,
+"Cm": -2.1726829314005363
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 20.661776804493837,
+"xcp_shift_mm": -5.100524209682135,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5918899649225795,
+"Cm": -12.504545550244728
+},
+"method_values": {
+"CN": 0.7141849484030798,
+"CA": 0.10644897347232402,
+"Cm": -15.020749108557737
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -20.091303738716746,
+"xcp_shift_mm": -8.350234530007128,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.5918899649225795,
+"Cm": -12.504545550244728
+},
+"method_values": {
+"CN": 0.472971554271,
+"CA": -4.9951e-07,
+"Cm": -9.919081852151
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 33.280825435749975,
+"xcp_shift_mm": -7.898942632660464,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0765807887985437,
+"Cm": -22.80355952313782
+},
+"method_values": {
+"CN": 1.4348757617934071,
+"CA": 0.11704084718608171,
+"Cm": -30.182883447700267
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a8",
+"method": "Tangent Cone",
+"cn_err_pct": -8.078745377988195,
+"xcp_shift_mm": -6.8001569097421,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0765807887985437,
+"Cm": -22.80355952313782
+},
+"method_values": {
+"CN": 0.9896065680831725,
+"CA": 0.08271293055965877,
+"Cm": -20.83669801322189
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a8",
+"method": "TW + Shadow",
+"cn_err_pct": -12.53336782162564,
+"xcp_shift_mm": -13.572735762578986,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0765807887985437,
+"Cm": -22.80355952313782
+},
+"method_values": {
+"CN": 0.9416489586414635,
+"CA": 0.08084828409324213,
+"Cm": -19.70882492988798
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -53.89293863536373,
+"xcp_shift_mm": -16.47172525729252,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0765807887985437,
+"Cm": -22.80355952313782
+},
+"method_values": {
+"CN": 0.4963797649312297,
+"CA": 0.04652036746681954,
+"Cm": -10.362639495409574
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -71.70467961167594,
+"xcp_shift_mm": -18.989954077752373,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0765807887985437,
+"Cm": -22.80355952313782
+},
+"method_values": {
+"CN": 0.30462198342969415,
+"CA": 0.031002486783819616,
+"Cm": -6.345215088562104
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 35.32561496323024,
+"xcp_shift_mm": -7.932314615666883,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0765807887985437,
+"Cm": -22.80355952313782
+},
+"method_values": {
+"CN": 1.4568895730176241,
+"CA": 0.10863924270055719,
+"Cm": -30.645047779424722
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M3_a8",
+"method": "VSPAERO VLM",
+"cn_err_pct": -12.988145964836562,
+"xcp_shift_mm": -11.318899812125665,
+"ca_err_pct": null,
+"su2": {
+"CN": 1.0765807887985437,
+"Cm": -22.80355952313782
+},
+"method_values": {
+"CN": 0.93675290452,
+"CA": -9.92923e-07,
+"Cm": -19.645447847928
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 9.349753102846336,
+"xcp_shift_mm": -4.920145387456159,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.39230644906947065,
+"Cm": 8.26467751925338
+},
+"method_values": {
+"CN": -0.42898613346400977,
+"CA": 0.0722235955700579,
+"Cm": 8.998317903793616
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": -23.126075096562072,
+"xcp_shift_mm": -5.452190381968194,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.39230644906947065,
+"Cm": 8.26467751925338
+},
+"method_values": {
+"CN": -0.30158136504900884,
+"CA": 0.05406769196736735,
+"Cm": 6.322932378219549
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": -26.403263561466904,
+"xcp_shift_mm": -10.456307967467637,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.39230644906947065,
+"Cm": 8.26467751925338
+},
+"method_values": {
+"CN": -0.2887247433530264,
+"CA": 0.05446247237057054,
+"Cm": 6.026625619592803
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": -58.87909176087503,
+"xcp_shift_mm": -15.823209167777577,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.39230644906947065,
+"Cm": 8.26467751925338
+},
+"method_values": {
+"CN": -0.16131997493802658,
+"CA": 0.036306568767879764,
+"Cm": 3.3512400940187166
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -72.38022472040436,
+"xcp_shift_mm": -20.16483745757455,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.39230644906947065,
+"Cm": 8.26467751925338
+},
+"method_values": {
+"CN": -0.10835415964034911,
+"CA": 0.027281908965715418,
+"Cm": 2.2422234321603076
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 9.59059656111243,
+"xcp_shift_mm": -4.7985786316271515,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.39230644906947065,
+"Cm": 8.26467751925338
+},
+"method_values": {
+"CN": -0.4299309778829496,
+"CA": 0.06587107908145352,
+"Cm": 9.019104626765932
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a-4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -18.397548598720526,
+"xcp_shift_mm": -3.0495124697397387,
+"ca_err_pct": null,
+"su2": {
+"CN": -0.39230644906947065,
+"Cm": 8.26467751925338
+},
+"method_values": {
+"CN": -0.320131679446,
+"CA": 3.80379e-07,
+"Cm": 6.726100834854
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.001226983173855614,
+"Cm": -0.02492040230742209
+},
+"method_values": {
+"CN": 0.00011584917846835127,
+"CA": 0.07088141776123921,
+"Cm": -0.002660264071334946
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.001226983173855614,
+"Cm": -0.02492040230742209
+},
+"method_values": {
+"CN": 0.00013071022092217614,
+"CA": 0.05278321876931431,
+"Cm": -0.0029499162661646384
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.001226983173855614,
+"Cm": -0.02492040230742209
+},
+"method_values": {
+"CN": -4.327854158925141e-05,
+"CA": 0.05270583542095148,
+"Cm": 0.0008435292880244051
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.001226983173855614,
+"Cm": -0.02492040230742209
+},
+"method_values": {
+"CN": -2.8417499135437645e-05,
+"CA": 0.03460763642902674,
+"Cm": 0.0005538770931949647
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.001226983173855614,
+"Cm": -0.02492040230742209
+},
+"method_values": {
+"CN": -2.1114507646434907e-05,
+"CA": 0.02571384626504298,
+"Cm": 0.00041153664028305834
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.001226983173855614,
+"Cm": -0.02492040230742209
+},
+"method_values": {
+"CN": -7.862048855777045e-05,
+"CA": 0.0646513810249924,
+"Cm": 0.0016896220341262155
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a0",
+"method": "VSPAERO VLM",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.001226983173855614,
+"Cm": -0.02492040230742209
+},
+"method_values": {
+"CN": -7.83706e-06,
+"CA": 1.921e-09,
+"Cm": 0.000174472332
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 23.650894278498157,
+"xcp_shift_mm": -7.880603529992868,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.3469475724287241,
+"Cm": -7.328568869989257
+},
+"method_values": {
+"CN": 0.4290037759856575,
+"CA": 0.07220911396886556,
+"Cm": -8.999233377568219
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a4",
+"method": "Tangent Cone",
+"cn_err_pct": -12.972190886076474,
+"xcp_shift_mm": -8.41737833972411,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.3469475724287241,
+"Cm": -7.328568869989257
+},
+"method_values": {
+"CN": 0.3019408710586616,
+"CA": 0.054058859085004664,
+"Cm": -6.3308271760691435
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a4",
+"method": "TW + Shadow",
+"cn_err_pct": -16.973482162076014,
+"xcp_shift_mm": -13.42183432911952,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.3469475724287241,
+"Cm": -7.328568869989257
+},
+"method_values": {
+"CN": 0.28805848811077883,
+"CA": 0.054449829661002765,
+"Cm": -6.013057886318777
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -53.5965673266507,
+"xcp_shift_mm": -18.80185233141833,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.3469475724287241,
+"Cm": -7.328568869989257
+},
+"method_values": {
+"CN": 0.16099558318378276,
+"CA": 0.03629957477714172,
+"Cm": -3.3446516848197216
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -68.82447443039922,
+"xcp_shift_mm": -23.152014385726943,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.3469475724287241,
+"Cm": -7.328568869989257
+},
+"method_values": {
+"CN": 0.10816272915562608,
+"CA": 0.027277249442565293,
+"Cm": -2.238346064515776
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 23.800825654510582,
+"xcp_shift_mm": -7.833308950128412,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.3469475724287241,
+"Cm": -7.328568869989257
+},
+"method_values": {
+"CN": 0.42952395925504155,
+"CA": 0.06586692183758518,
+"Cm": -9.010521475737118
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a4",
+"method": "VSPAERO VLM",
+"cn_err_pct": -7.733321903048063,
+"xcp_shift_mm": -6.081702514559993,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.3469475724287241,
+"Cm": -7.328568869989257
+},
+"method_values": {
+"CN": 0.320116999818,
+"CA": -3.76731e-07,
+"Cm": -6.72577415278
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 45.546719885821304,
+"xcp_shift_mm": -9.658090985135686,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.6174668147048883,
+"Cm": -13.06793948460576
+},
+"method_values": {
+"CN": 0.8987026951864271,
+"CA": 0.07604943521267338,
+"Cm": -18.85922112097636
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 7.474231719499813,
+"xcp_shift_mm": -9.679435689830143,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.6174668147048883,
+"Cm": -13.06793948460576
+},
+"method_values": {
+"CN": 0.6636177152269462,
+"CA": 0.057761147259323374,
+"Cm": -13.925714877516407
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 7.347856606776282,
+"xcp_shift_mm": -13.95203587770925,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.6174668147048883,
+"Cm": -13.06793948460576
+},
+"method_values": {
+"CN": 0.6628373908438324,
+"CA": 0.059599221961294524,
+"Cm": -13.856894956836738
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -30.724631559545422,
+"xcp_shift_mm": -16.345024548562833,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.6174668147048883,
+"Cm": -13.06793948460576
+},
+"method_values": {
+"CN": 0.42775241088435034,
+"CA": 0.041310934007944645,
+"Cm": -8.92338871337681
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -49.17486981624437,
+"xcp_shift_mm": -18.035572582933355,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.6174668147048883,
+"Cm": -13.06793948460576
+},
+"method_values": {
+"CN": 0.3138283124152486,
+"CA": 0.031939448356614386,
+"Cm": -6.536981083030751
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 45.24140992444106,
+"xcp_shift_mm": -9.622580085786922,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.6174668147048883,
+"Cm": -13.06793948460576
+},
+"method_values": {
+"CN": 0.8968175074929157,
+"CA": 0.06932086605748733,
+"Cm": -18.820250327955137
+}
+},
+{
+"dataset": "trapezoid",
+"part": "fins",
+"case": "M5_a8",
+"method": "VSPAERO VLM",
+"cn_err_pct": 2.6795206280064265,
+"xcp_shift_mm": -8.284288369170554,
+"ca_err_pct": null,
+"su2": {
+"CN": 0.6174668147048883,
+"Cm": -13.06793948460576
+},
+"method_values": {
+"CN": 0.634011965376,
+"CA": -7.48206e-07,
+"Cm": -13.320832101146
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 260.0506575588662,
+"xcp_shift_mm": -178.9935725198385,
+"ca_err_pct": 144.95622839631594,
+"su2": {
+"CN": -1.481541343574099,
+"CA": 0.13067539791890248,
+"Cm": 25.16385357489725
+},
+"method_values": {
+"CN": -5.334299349545004,
+"CA": 0.32009752618402143,
+"Cm": 72.92104068087686
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": 123.57984131958268,
+"xcp_shift_mm": -159.09227662115973,
+"ca_err_pct": 28.254480504458268,
+"su2": {
+"CN": -1.481541343574099,
+"CA": 0.13067539791890248,
+"Cm": 25.16385357489725
+},
+"method_values": {
+"CN": -3.3124277850469834,
+"CA": 0.16759705274802206,
+"Cm": 46.50238393956757
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": 91.93496419825375,
+"xcp_shift_mm": -225.81042914174088,
+"ca_err_pct": 93.56771270042496,
+"su2": {
+"CN": -1.481541343574099,
+"CA": 0.13067539791890248,
+"Cm": 25.16385357489725
+},
+"method_values": {
+"CN": -2.8435958473712746,
+"CA": 0.25294537881379825,
+"Cm": 36.407240783202624
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": -44.535852041031234,
+"xcp_shift_mm": -260.7808763449002,
+"ca_err_pct": -23.134035191432247,
+"su2": {
+"CN": -1.481541343574099,
+"CA": 0.13067539791890248,
+"Cm": 25.16385357489725
+},
+"method_values": {
+"CN": -0.8217242828732321,
+"CA": 0.10044490537779946,
+"Cm": 9.988584041893223
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -78.11460885519286,
+"xcp_shift_mm": -277.98273329235326,
+"ca_err_pct": -63.468338405054055,
+"su2": {
+"CN": -1.481541343574099,
+"CA": 0.13067539791890248,
+"Cm": 25.16385357489725
+},
+"method_values": {
+"CN": -0.3242411180132226,
+"CA": 0.047737894155582494,
+"Cm": 3.8380701480638324
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 185.5563094646727,
+"xcp_shift_mm": -147.6481089017401,
+"ca_err_pct": 17.53860199113877,
+"su2": {
+"CN": -1.481541343574099,
+"CA": 0.13067539791890248,
+"Cm": 25.16385357489725
+},
+"method_values": {
+"CN": -4.230634783903524,
+"CA": 0.15359403586023562,
+"Cm": 60.28946741539889
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": 140.6536297068392,
+"su2": {
+"CN": 0.008635096312930593,
+"CA": 0.13177081388072245,
+"Cm": -0.05748645335621422
+},
+"method_values": {
+"CN": 0.028044181115276585,
+"CA": 0.3171112464982021,
+"Cm": -0.08119280543316615
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": 24.838691719381046,
+"su2": {
+"CN": 0.008635096312930593,
+"CA": 0.13177081388072245,
+"Cm": -0.05748645335621422
+},
+"method_values": {
+"CN": 0.013526548680988943,
+"CA": 0.16450096011667448,
+"Cm": -0.042197595237770974
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": 87.01058482651986,
+"su2": {
+"CN": 0.008635096312930593,
+"CA": 0.13177081388072245,
+"Cm": -0.05748645335621422
+},
+"method_values": {
+"CN": 0.02742532433206541,
+"CA": 0.24642536966900408,
+"Cm": -0.06756635313042078
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -28.80435316093851,
+"su2": {
+"CN": 0.008635096312930593,
+"CA": 0.13177081388072245,
+"Cm": -0.05748645335621422
+},
+"method_values": {
+"CN": 0.012907691897777712,
+"CA": 0.09381508328747618,
+"Cm": -0.028571142935025294
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -67.44722911468348,
+"su2": {
+"CN": 0.008635096312930593,
+"CA": 0.13177081388072245,
+"Cm": -0.05748645335621422
+},
+"method_values": {
+"CN": 0.006628263549437488,
+"CA": 0.042895051136308426,
+"Cm": -0.013501372215804962
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": 18.376659572015175,
+"su2": {
+"CN": 0.008635096312930593,
+"CA": 0.13177081388072245,
+"Cm": -0.05748645335621422
+},
+"method_values": {
+"CN": -0.23313524203163094,
+"CA": 0.15598588776285655,
+"Cm": 2.9477140890807467
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 295.4191113571979,
+"xcp_shift_mm": -160.31813760583384,
+"ca_err_pct": 144.39593152715798,
+"su2": {
+"CN": 1.4153785785401818,
+"CA": 0.13351669462240745,
+"Cm": -23.289557377885576
+},
+"method_values": {
+"CN": 5.596677397603726,
+"CA": 0.32630936956670353,
+"Cm": -75.47564050479885
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 113.19545137738362,
+"xcp_shift_mm": -135.54586768009085,
+"ca_err_pct": 28.716801865370645,
+"su2": {
+"CN": 1.4153785785401818,
+"CA": 0.13351669462240745,
+"Cm": -23.289557377885576
+},
+"method_values": {
+"CN": 3.0175227492175365,
+"CA": 0.1718584192743162,
+"Cm": -42.077966988779664
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 164.15234614640445,
+"xcp_shift_mm": -208.17723701835394,
+"ca_err_pct": 93.02275010998409,
+"su2": {
+"CN": 1.4153785785401818,
+"CA": 0.13351669462240745,
+"Cm": -23.289557377885576
+},
+"method_values": {
+"CN": 3.73875572206752,
+"CA": 0.2577175958161201,
+"Cm": -47.10650784845375
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -18.071313833408453,
+"xcp_shift_mm": -250.16161576003208,
+"ca_err_pct": -22.656379551803496,
+"su2": {
+"CN": 1.4153785785401818,
+"CA": 0.13351669462240745,
+"Cm": -23.289557377885576
+},
+"method_values": {
+"CN": 1.15960107368135,
+"CA": 0.10326664552373241,
+"Cm": -13.708834332434758
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -67.23595557723598,
+"xcp_shift_mm": -278.4100138478875,
+"ca_err_pct": -62.75670340732026,
+"su2": {
+"CN": 1.4153785785401818,
+"CA": 0.13351669462240745,
+"Cm": -23.289557377885576
+},
+"method_values": {
+"CN": 0.46373526622319095,
+"CA": 0.04972601857896569,
+"Cm": -5.239702001249016
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 209.03009521657282,
+"xcp_shift_mm": -129.1717486826526,
+"ca_err_pct": 12.949590695395873,
+"su2": {
+"CN": 1.4153785785401818,
+"CA": 0.13351669462240745,
+"Cm": -23.289557377885576
+},
+"method_values": {
+"CN": 4.373945768937698,
+"CA": 0.15080656008603086,
+"Cm": -61.50895942156903
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 270.6373860534493,
+"xcp_shift_mm": -121.94217005658913,
+"ca_err_pct": 160.71123626126243,
+"su2": {
+"CN": 3.1035008858839106,
+"CA": 0.13397448498259093,
+"Cm": -48.84359374003665
+},
+"method_values": {
+"CN": 11.502734559585768,
+"CA": 0.34928653607277216,
+"Cm": -155.05727809669708
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 116.26531440541035,
+"xcp_shift_mm": -104.04867271513535,
+"ca_err_pct": 38.643925223071875,
+"su2": {
+"CN": 3.1035008858839106,
+"CA": 0.13397448498259093,
+"Cm": -48.84359374003665
+},
+"method_values": {
+"CN": 6.711795948431535,
+"CA": 0.18574748477725903,
+"Cm": -92.69928008788187
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 155.95126509050937,
+"xcp_shift_mm": -157.10287237332932,
+"ca_err_pct": 117.48396209872195,
+"su2": {
+"CN": 3.1035008858839106,
+"CA": 0.13397448498259093,
+"Cm": -48.84359374003665
+},
+"method_values": {
+"CN": 7.943449779515034,
+"CA": 0.29137301814149597,
+"Cm": -101.90581874301299
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a8",
+"method": "TC + Shadow",
+"cn_err_pct": 1.5791934424715048,
+"xcp_shift_mm": -172.44152171745577,
+"ca_err_pct": -4.583348939468368,
+"su2": {
+"CN": 3.1035008858839106,
+"CA": 0.13397448498259093,
+"Cm": -48.84359374003665
+},
+"method_values": {
+"CN": 3.1525111683608342,
+"CA": 0.12783396684598314,
+"Cm": -39.547820734198275
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -52.62213206299994,
+"xcp_shift_mm": -186.1357874355415,
+"ca_err_pct": -49.60455905758183,
+"su2": {
+"CN": 3.1035008858839106,
+"CA": 0.13397448498259093,
+"Cm": -48.84359374003665
+},
+"method_values": {
+"CN": 1.4703725511377062,
+"CA": 0.06751703245731051,
+"Cm": -18.072739400253784
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M2_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 179.7210225571239,
+"xcp_shift_mm": -89.44939767256324,
+"ca_err_pct": 12.84119745240515,
+"su2": {
+"CN": 3.1035008858839106,
+"CA": 0.13397448498259093,
+"Cm": -48.84359374003665
+},
+"method_values": {
+"CN": 8.681144413063873,
+"CA": 0.15117841313504832,
+"Cm": -122.24574173629452
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 186.4990143914246,
+"xcp_shift_mm": -103.2761697277283,
+"ca_err_pct": 62.00778885662908,
+"su2": {
+"CN": -1.1473490798735102,
+"CA": 0.12584934052886337,
+"Cm": 17.78502522923624
+},
+"method_values": {
+"CN": -3.2871438054666857,
+"CA": 0.20388573388146108,
+"Cm": 44.66718825819788
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": 87.98657199445783,
+"xcp_shift_mm": -89.50321933535145,
+"ca_err_pct": -3.608086872228733,
+"su2": {
+"CN": -1.1473490798735102,
+"CA": 0.12584934052886337,
+"Cm": 17.78502522923624
+},
+"method_values": {
+"CN": -2.156862204064166,
+"CA": 0.12130858699445501,
+"Cm": 29.858531276670593
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": 58.74281514778168,
+"xcp_shift_mm": -148.24911007525043,
+"ca_err_pct": 32.71612796552055,
+"su2": {
+"CN": -1.1473490798735102,
+"CA": 0.12584934052886337,
+"Cm": 17.78502522923624
+},
+"method_values": {
+"CN": -1.8213342289633803,
+"CA": 0.16702237182005003,
+"Cm": 23.232242712643682
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": -39.76962724918334,
+"xcp_shift_mm": -178.81947483976762,
+"ca_err_pct": -32.899747763337395,
+"su2": {
+"CN": -1.1473490798735102,
+"CA": 0.12584934052886337,
+"Cm": 17.78502522923624
+},
+"method_values": {
+"CN": -0.6910526275608804,
+"CA": 0.08444522493304378,
+"Cm": 8.423585731116548
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -70.06193223926873,
+"xcp_shift_mm": -197.84978466094503,
+"ca_err_pct": -59.815037851485755,
+"su2": {
+"CN": -1.1473490798735102,
+"CA": 0.12584934052886337,
+"Cm": 17.78502522923624
+},
+"method_values": {
+"CN": -0.3434941449846583,
+"CA": 0.050572509855678544,
+"Cm": 4.065969892956527
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 127.1968192086788,
+"xcp_shift_mm": -73.58841701168024,
+"ca_err_pct": -2.8181647760331274,
+"su2": {
+"CN": -1.1473490798735102,
+"CA": 0.12584934052886337,
+"Cm": 17.78502522923624
+},
+"method_values": {
+"CN": -2.606740614692659,
+"CA": 0.12230269874320897,
+"Cm": 36.854679849706386
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": 59.75417220675905,
+"su2": {
+"CN": 0.007005935569545105,
+"CA": 0.12576422302140366,
+"Cm": 0.03698364749699405
+},
+"method_values": {
+"CN": 0.018842029901848155,
+"CA": 0.20091359342010573,
+"Cm": -0.052358506090381854
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -6.460270417600933,
+"su2": {
+"CN": 0.007005935569545105,
+"CA": 0.12576422302140366,
+"Cm": 0.03698364749699405
+},
+"method_values": {
+"CN": 0.01120945729611264,
+"CA": 0.11763951412562626,
+"Cm": -0.03141624151193532
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": 28.675967294086924,
+"su2": {
+"CN": 0.007005935569545105,
+"CA": 0.12576422302140366,
+"Cm": 0.03698364749699405
+},
+"method_values": {
+"CN": 0.018499837356781963,
+"CA": 0.1618283304826839,
+"Cm": -0.044823854261077226
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -37.538475330273016,
+"su2": {
+"CN": 0.007005935569545105,
+"CA": 0.12576422302140366,
+"Cm": 0.03698364749699405
+},
+"method_values": {
+"CN": 0.010867264751046437,
+"CA": 0.07855425118820451,
+"Cm": -0.023881589682630752
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -63.867224033085,
+"su2": {
+"CN": 0.007005935569545105,
+"CA": 0.12576422302140366,
+"Cm": 0.03698364749699405
+},
+"method_values": {
+"CN": 0.007021841445026599,
+"CA": 0.045442104950855114,
+"Cm": -0.014303066599956712
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -3.6771738498436735,
+"su2": {
+"CN": 0.007005935569545105,
+"CA": 0.12576422302140366,
+"Cm": 0.03698364749699405
+},
+"method_values": {
+"CN": -0.052833899699278104,
+"CA": 0.12113965390000153,
+"Cm": 0.7612285663035799
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 216.4522803912499,
+"xcp_shift_mm": -70.08489902029635,
+"ca_err_pct": 62.576745318673545,
+"su2": {
+"CN": 1.1066094075327293,
+"CA": 0.1280417784087684,
+"Cm": -16.234729741196695
+},
+"method_values": {
+"CN": 3.501890705161422,
+"CA": 0.20816615598512372,
+"Cm": -46.8301788433854
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 87.05087292220755,
+"xcp_shift_mm": -56.277085488733064,
+"ca_err_pct": -2.6067024895724766,
+"su2": {
+"CN": 1.1066094075327293,
+"CA": 0.1280417784087684,
+"Cm": -16.234729741196695
+},
+"method_values": {
+"CN": 2.069922556629239,
+"CA": 0.12470411018329416,
+"Cm": -28.209996129423725
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 117.25340643006463,
+"xcp_shift_mm": -115.5360466607824,
+"ca_err_pct": 33.113782028263294,
+"su2": {
+"CN": 1.1066094075327293,
+"CA": 0.1280417784087684,
+"Cm": -16.234729741196695
+},
+"method_values": {
+"CN": 2.4041466337404107,
+"CA": 0.17044125381615988,
+"Cm": -30.12669602347954
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -12.148001038976808,
+"xcp_shift_mm": -153.08418376122734,
+"ca_err_pct": -32.06966577998293,
+"su2": {
+"CN": 1.1066094075327293,
+"CA": 0.1280417784087684,
+"Cm": -16.234729741196695
+},
+"method_values": {
+"CN": 0.9721784852082382,
+"CA": 0.08697920801433004,
+"Cm": -11.506513309517903
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -55.60571998421187,
+"xcp_shift_mm": -182.07654178425844,
+"ca_err_pct": -58.85820452961552,
+"su2": {
+"CN": 1.1066094075327293,
+"CA": 0.1280417784087684,
+"Cm": -16.234729741196695
+},
+"method_values": {
+"CN": 0.49127127906113377,
+"CA": 0.0526786865895784,
+"Cm": -5.55082887056921
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 148.93351404261472,
+"xcp_shift_mm": -42.40644373760347,
+"ca_err_pct": -3.296879542694431,
+"su2": {
+"CN": 1.1066094075327293,
+"CA": 0.1280417784087684,
+"Cm": -16.234729741196695
+},
+"method_values": {
+"CN": 2.7547216848973823,
+"CA": 0.12382039521030758,
+"Cm": -38.2503878670573
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 175.27760884126965,
+"xcp_shift_mm": -26.287547922714225,
+"ca_err_pct": 73.32179060271476,
+"su2": {
+"CN": 2.644057440318605,
+"CA": 0.13031641862895987,
+"Cm": -36.64135348706847
+},
+"method_values": {
+"CN": 7.278498098098736,
+"CA": 0.225866750217043,
+"Cm": -97.32222195666529
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 77.23214905924709,
+"xcp_shift_mm": -16.918985793612592,
+"ca_err_pct": 7.577897845099257,
+"su2": {
+"CN": 2.644057440318605,
+"CA": 0.13031641862895987,
+"Cm": -36.64135348706847
+},
+"method_values": {
+"CN": 4.686119823837583,
+"CA": 0.14019166370805436,
+"Cm": -63.472028697551366
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 97.92579194862161,
+"xcp_shift_mm": -57.85120036779597,
+"ca_err_pct": 49.48190216356083,
+"su2": {
+"CN": 2.644057440318605,
+"CA": 0.13031641862895987,
+"Cm": -36.64135348706847
+},
+"method_values": {
+"CN": 5.233271628327052,
+"CA": 0.19479946139799817,
+"Cm": -66.9161882264658
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -0.11966783339999454,
+"xcp_shift_mm": -72.21100860562888,
+"ca_err_pct": -16.26199059405442,
+"su2": {
+"CN": 2.644057440318605,
+"CA": 0.13031641862895987,
+"Cm": -36.64135348706847
+},
+"method_values": {
+"CN": 2.6408933540659243,
+"CA": 0.10912437488900983,
+"Cm": -33.06599496735164
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -41.08745947027182,
+"xcp_shift_mm": -84.60377525714375,
+"ca_err_pct": -45.11350979857585,
+"su2": {
+"CN": 2.644057440318605,
+"CA": 0.13031641862895987,
+"Cm": -36.64135348706847
+},
+"method_values": {
+"CN": 1.5576814111569917,
+"CA": 0.07152610834163094,
+"Cm": -19.145875778677652
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M3_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 114.49285257006619,
+"xcp_shift_mm": 2.213001857718723,
+"ca_err_pct": 4.100021502491202,
+"su2": {
+"CN": 2.644057440318605,
+"CA": 0.13031641862895987,
+"Cm": -36.64135348706847
+},
+"method_values": {
+"CN": 5.67131422733045,
+"CA": 0.13565941981402369,
+"Cm": -78.82550336878325
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a-4",
+"method": "Tangent Wedge",
+"cn_err_pct": 119.20205235853429,
+"xcp_shift_mm": -10.425805134484335,
+"ca_err_pct": 25.639016409535675,
+"su2": {
+"CN": -0.8896918576744497,
+"CA": 0.10566929331057195,
+"Cm": 12.105571451090118
+},
+"method_values": {
+"CN": -1.9502228116891636,
+"CA": 0.1327618607623099,
+"Cm": 26.159130644527643
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a-4",
+"method": "Tangent Cone",
+"cn_err_pct": 52.14226185155248,
+"xcp_shift_mm": -3.2514588691590234,
+"ca_err_pct": -15.541103115402544,
+"su2": {
+"CN": -0.8896918576744497,
+"CA": 0.10566929331057195,
+"Cm": 12.105571451090118
+},
+"method_values": {
+"CN": -1.353597315775003,
+"CA": 0.08924711947585881,
+"Cm": 18.33618714171382
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a-4",
+"method": "TW + Shadow",
+"cn_err_pct": 31.91350765620371,
+"xcp_shift_mm": -51.33385916101054,
+"ca_err_pct": 9.620384114537517,
+"su2": {
+"CN": -0.8896918576744497,
+"CA": 0.10566929331057195,
+"Cm": 12.105571451090118
+},
+"method_values": {
+"CN": -1.1736237367900062,
+"CA": 0.11583508521816627,
+"Cm": 14.853205485694359
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a-4",
+"method": "TC + Shadow",
+"cn_err_pct": -35.146282850778434,
+"xcp_shift_mm": -76.80293537685964,
+"ca_err_pct": -31.559735410401135,
+"su2": {
+"CN": -0.8896918576744497,
+"CA": 0.10566929331057195,
+"Cm": 12.105571451090118
+},
+"method_values": {
+"CN": -0.5769982408758425,
+"CA": 0.07232034393171474,
+"Cm": 7.030261982880438
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a-4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -60.22496205594196,
+"xcp_shift_mm": -95.54706802944872,
+"ca_err_pct": -50.69436179444702,
+"su2": {
+"CN": -0.8896918576744497,
+"CA": 0.10566929331057195,
+"Cm": 12.105571451090118
+},
+"method_values": {
+"CN": -0.35387527397520724,
+"CA": 0.052100919454075204,
+"Cm": 4.188852214378208
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a-4",
+"method": "Shock-Expansion",
+"cn_err_pct": 71.55966990162517,
+"xcp_shift_mm": 19.97029497151823,
+"ca_err_pct": -11.553253068547587,
+"su2": {
+"CN": -0.8896918576744497,
+"CA": 0.10566929331057195,
+"Cm": 12.105571451090118
+},
+"method_values": {
+"CN": -1.5263524141679228,
+"CA": 0.09346105243865575,
+"Cm": 21.332754494184883
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a0",
+"method": "Tangent Wedge",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": 22.577167792811203,
+"su2": {
+"CN": 0.018531480863407532,
+"CA": 0.10492027433926492,
+"Cm": -0.137984332563081
+},
+"method_values": {
+"CN": 0.013615562563966904,
+"CA": 0.1286083007255186,
+"Cm": -0.034784667588718114
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a0",
+"method": "Tangent Cone",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -19.175559153716314,
+"su2": {
+"CN": 0.018531480863407532,
+"CA": 0.10492027433926492,
+"Cm": -0.137984332563081
+},
+"method_values": {
+"CN": 0.00959797892200964,
+"CA": 0.08480122506909774,
+"Cm": -0.02381286193394735
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a0",
+"method": "TW + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": 5.253935982040203,
+"su2": {
+"CN": 0.018531480863407532,
+"CA": 0.10492027433926492,
+"Cm": -0.137984332563081
+},
+"method_values": {
+"CN": 0.013456434843909305,
+"CA": 0.11043271838523086,
+"Cm": -0.03128087422935876
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a0",
+"method": "TC + Shadow",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -36.49879096448715,
+"su2": {
+"CN": 0.018531480863407532,
+"CA": 0.10492027433926492,
+"Cm": -0.137984332563081
+},
+"method_values": {
+"CN": 0.009438851201952028,
+"CA": 0.06662564272881016,
+"Cm": -0.02030906857458775
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a0",
+"method": "Mod. Newtonian",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -55.37996539175896,
+"su2": {
+"CN": 0.018531480863407532,
+"CA": 0.10492027433926492,
+"Cm": -0.137984332563081
+},
+"method_values": {
+"CN": 0.0072340565376456,
+"CA": 0.04681546272124145,
+"Cm": -0.014735335916632243
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a0",
+"method": "Shock-Expansion",
+"cn_err_pct": null,
+"xcp_shift_mm": null,
+"ca_err_pct": -14.021534358526965,
+"su2": {
+"CN": 0.018531480863407532,
+"CA": 0.10492027433926492,
+"Cm": -0.137984332563081
+},
+"method_values": {
+"CN": 0.0076602537453857806,
+"CA": 0.09020884202372413,
+"Cm": 0.005610635921245684
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a4",
+"method": "Tangent Wedge",
+"cn_err_pct": 137.30320897889817,
+"xcp_shift_mm": 24.006079406345407,
+"ca_err_pct": 26.511297217032627,
+"su2": {
+"CN": 0.905873563861463,
+"CA": 0.1076616380216768,
+"Cm": -11.484392186146135
+},
+"method_values": {
+"CN": 2.14966703633476,
+"CA": 0.13620413486632935,
+"Cm": -28.208480774103194
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a4",
+"method": "Tangent Cone",
+"cn_err_pct": 54.184809714726924,
+"xcp_shift_mm": 27.319590525540093,
+"ca_err_pct": -14.377561502351055,
+"su2": {
+"CN": 0.905873563861463,
+"CA": 0.1076616380216768,
+"Cm": -11.484392186146135
+},
+"method_values": {
+"CN": 1.396719430695812,
+"CA": 0.09218251980067166,
+"Cm": -18.413814219207477
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a4",
+"method": "TW + Shadow",
+"cn_err_pct": 72.46331466162457,
+"xcp_shift_mm": -16.545010178992356,
+"ca_err_pct": 10.349317936846925,
+"su2": {
+"CN": 0.905873563861463,
+"CA": 0.1076616380216768,
+"Cm": -11.484392186146135
+},
+"method_values": {
+"CN": 1.5622995748788675,
+"CA": 0.11880388323655741,
+"Cm": -19.327691907616263
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a4",
+"method": "TC + Shadow",
+"cn_err_pct": -10.655084602544129,
+"xcp_shift_mm": -48.55185198561435,
+"ca_err_pct": -30.53954078253688,
+"su2": {
+"CN": 0.905873563861463,
+"CA": 0.1076616380216768,
+"Cm": -11.484392186146135
+},
+"method_values": {
+"CN": 0.8093519692399425,
+"CA": 0.07478226817089959,
+"Cm": -9.533025352720532
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a4",
+"method": "Mod. Newtonian",
+"cn_err_pct": -44.12922842173439,
+"xcp_shift_mm": -74.45471535558738,
+"ca_err_pct": -49.591376874289516,
+"su2": {
+"CN": 0.905873563861463,
+"CA": 0.1076616380216768,
+"Cm": -11.484392186146135
+},
+"method_values": {
+"CN": 0.506118549652932,
+"CA": 0.05427074936131368,
+"Cm": -5.718586811574044
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a4",
+"method": "Shock-Expansion",
+"cn_err_pct": 84.00676175197374,
+"xcp_shift_mm": 51.0927022588138,
+"ca_err_pct": -10.802097579613068,
+"su2": {
+"CN": 0.905873563861463,
+"CA": 0.1076616380216768,
+"Cm": -11.484392186146135
+},
+"method_values": {
+"CN": 1.666868610428676,
+"CA": 0.09603192282676547,
+"Cm": -22.70918449486856
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a8",
+"method": "Tangent Wedge",
+"cn_err_pct": 96.22076340220167,
+"xcp_shift_mm": 19.848038378683214,
+"ca_err_pct": 36.20367674101641,
+"su2": {
+"CN": 2.365580255738963,
+"CA": 0.11422878755264221,
+"Cm": -30.209332104854045
+},
+"method_values": {
+"CN": 4.641759636702748,
+"CA": 0.1555838085433832,
+"Cm": -60.983089915849135
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a8",
+"method": "Tangent Cone",
+"cn_err_pct": 38.560321028999425,
+"xcp_shift_mm": 21.830868569226368,
+"ca_err_pct": -3.6627306086834954,
+"su2": {
+"CN": 2.365580255738963,
+"CA": 0.11422878755264221,
+"Cm": -30.209332104854045
+},
+"method_values": {
+"CN": 3.2777555965505325,
+"CA": 0.11004489478702353,
+"Cm": -43.1832633161346
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a8",
+"method": "TW + Shadow",
+"cn_err_pct": 52.60645864343545,
+"xcp_shift_mm": -4.859730190917162,
+"ca_err_pct": 24.214028761559135,
+"su2": {
+"CN": 2.365580255738963,
+"CA": 0.11422878755264221,
+"Cm": -30.209332104854045
+},
+"method_values": {
+"CN": 3.6100282546515547,
+"CA": 0.14188817902461928,
+"Cm": -45.77650739951152
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a8",
+"method": "TC + Shadow",
+"cn_err_pct": -5.053983729766742,
+"xcp_shift_mm": -16.971025885064705,
+"ca_err_pct": -15.652378588140714,
+"su2": {
+"CN": 2.365580255738963,
+"CA": 0.11422878755264221,
+"Cm": -30.209332104854045
+},
+"method_values": {
+"CN": 2.246024214499341,
+"CA": 0.0963492652682597,
+"Cm": -27.976680799797034
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a8",
+"method": "Mod. Newtonian",
+"cn_err_pct": -32.16218824919481,
+"xcp_shift_mm": -25.871574288804595,
+"ca_err_pct": -35.49105951512772,
+"su2": {
+"CN": 2.365580255738963,
+"CA": 0.11422878755264221,
+"Cm": -30.209332104854045
+},
+"method_values": {
+"CN": 1.6047578807024137,
+"CA": 0.07368778057892515,
+"Cm": -19.72450516435279
+}
+},
+{
+"dataset": "trapezoid",
+"part": "total",
+"case": "M5_a8",
+"method": "Shock-Expansion",
+"cn_err_pct": 50.98404382171922,
+"xcp_shift_mm": 46.63169827818024,
+"ca_err_pct": -1.7879170789711463,
+"su2": {
+"CN": 2.365580255738963,
+"CA": 0.11422878755264221,
+"Cm": -30.209332104854045
+},
+"method_values": {
+"CN": 3.5716487299628534,
+"CA": 0.11218647155088685,
+"Cm": -48.69556837031696
+}
+}
+]

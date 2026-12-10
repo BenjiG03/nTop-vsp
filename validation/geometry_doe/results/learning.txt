@@ -1,0 +1,38 @@
+88 SU2 points on 11 vehicles (v01, v02, v03, v04, v05, v06, v08, v09, v10, v11, v12). Median RMSE / std(pool) on a held-out vehicle's unrevealed points; k revealed of 8.
+Baseline: Body_SE + Fin_SE. Basis 1, alpha, Mach; parameters fin_scale, sweep, nose_fineness, L/d, trapezoid, rectangle (standardized).
+
+CN                      k=0     k=1     k=2     k=3     k=5   
+  baseline methods       1.048   1.094   1.051   0.804   0.642
+  ridge reference        0.443   0.427   0.306   0.244   0.182
+  ridge residual         0.695   0.643   0.613   0.580   0.364
+  ridge methods          0.168   0.151   0.145   0.136   0.050
+  bayes reference        0.431   0.443   0.327   0.288   0.207
+  bayes residual         0.753   0.686   0.655   0.549   0.429
+  kriging reference      0.415   0.191   0.143   0.144   0.102
+  kriging residual       0.500   0.363   0.337   0.275   0.158
+  pysr reference         0.198   0.196   0.197   0.194   0.134
+  pysr methods           0.087   0.126   0.087   0.144   0.046
+
+CA                      k=0     k=1     k=2     k=3     k=5   
+  baseline methods       0.441   0.447   0.449   0.425   0.350
+  ridge reference        0.815   0.798   0.843   0.760   0.625
+  ridge residual         0.472   0.463   0.440   0.437   0.348
+  ridge methods          0.308   0.250   0.220   0.173   0.124
+  bayes reference        0.651   0.261   0.214   0.205   0.207
+  bayes residual         1.036   0.950   0.655   0.605   0.401
+  kriging reference      0.357   0.125   0.124   0.130   0.112
+  kriging residual       0.722   0.598   0.459   0.301   0.188
+  pysr reference         0.648   0.694   0.631   0.487   0.450
+  pysr methods           0.600   0.431   0.375   0.314   0.221
+
+Cm                      k=0     k=1     k=2     k=3     k=5   
+  baseline methods       0.655   0.697   0.671   0.520   0.411
+  ridge reference        0.434   0.440   0.344   0.317   0.217
+  ridge residual         0.470   0.465   0.447   0.423   0.258
+  ridge methods          0.168   0.118   0.086   0.075   0.036
+  bayes reference        0.474   0.459   0.327   0.302   0.225
+  bayes residual         0.530   0.530   0.485   0.442   0.299
+  kriging reference      0.392   0.270   0.184   0.116   0.086
+  kriging residual       0.173   0.176   0.125   0.113   0.093
+  pysr reference         0.272   0.217   0.282   0.254   0.147
+  pysr methods           0.094   0.129   0.080   0.110   0.069

@@ -7,7 +7,8 @@
     GEOMETRY_DOE_SET=2 ...                                           # set 2: runs/geometry_doe_2, results/su2_2.json
 
 Mesh as the trapezoid study (3 mm tolerance and wall edge, graded at 0.3 to 100 mm, 20 deg far-field cone), its
-start radius and offset scaled with d / 54 mm. The body runs on past the base to a closed tail; forces from x < L only.
+start radius and offset scaled with d / 54 mm; a failed mesh retries finer (RETRIES). The body runs on past the base
+to a closed tail; forces from x < L only.
 Fin faces lie outside the body's own field. SU2: second-order HLLC, 300 iterations, 14 ranks at below-normal priority
 (the round rocket's settings). Coefficients on Sref = pi d^2 / 4, moments about the nose tip over d: Cm nose-up, Cl
 about +x, Cn about +z (x aft, z up). Per fin (set 2): its coefficients and Ch, the moment about its hinge line (span
@@ -115,6 +116,17 @@ def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, gr
     if not ok:
         print("\n".join(l[:240] for l in log.splitlines() if "[E]" in l)[:1500], flush=True)
     return ok
+
+
+RETRIES = ((3.0, 3.0), (2.0, 3.0), (2.0, 2.4))  # (tolerance, wall edge) mm; later ones after intersecting triangles
+
+
+def mesh_retry(v):
+    """mesh() at each RETRIES setting until one writes."""
+    for tol, edge in RETRIES:
+        if mesh(v, tol_mm=tol, edge_mm=edge):
+            return True
+    return False
 
 
 def run_capped(notebook, log_path, product, timeout=3600, settle=20):
@@ -227,7 +239,7 @@ def batch(vs, hours):
             break
         if v.name in mesher:
             mesher[v.name].wait()
-        elif not mesh(v):
+        elif not mesh_retry(v):
             continue
         if i + 1 < len(vs):
             start_mesh(vs[i + 1])
@@ -264,7 +276,7 @@ if __name__ == "__main__":
         batch(vh.load(), float(names[0]))
         sys.exit()
     for v in chosen:
-        if what in ("mesh", "all") and not mesh(v):
+        if what in ("mesh", "all") and not mesh_retry(v):
             continue
         if what in ("run", "all"):
             run(v)

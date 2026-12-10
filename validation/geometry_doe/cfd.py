@@ -124,24 +124,27 @@ def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, gr
     save_host(g, [], nb, output=out, output_type="fe_mesh_file_data")
     log, dt = run_capped(nb, os.path.join(CFD, tag(v) + ".log"), path)
     ok = os.path.exists(path) and os.path.getsize(path) > 0
-    print(f"{v.name}: mesh {'written' if ok else 'FAILED'} ({dt:.0f} s, edge {edge_mm:g}, fillet {fillet_mm:g} mm)",
+    print(f"{v.name}: mesh {'written' if ok else 'FAILED'} ({dt:.0f} s, edge {edge_mm:g}, fillet {fillet_mm:g} mm, "
+          f"fins x{fin_ratio:g})",
           flush=True)
     if ok:
-        json.dump({"tol_mm": tol_mm, "edge_mm": edge_mm, "fillet_mm": fillet_mm}, open(path[:-4] + ".mesh.json", "w"))
+        json.dump({"tol_mm": tol_mm, "edge_mm": edge_mm, "fillet_mm": fillet_mm, "fin_ratio": fin_ratio},
+                  open(path[:-4] + ".mesh.json", "w"))
     if not ok:
         print("\n".join(l[:240] for l in log.splitlines() if "[E]" in l)[:1500], flush=True)
     return ok
 
 
-# (tolerance, wall edge, fin fillet) mm. The fillet (vehicles.fillet, at most k / 4 = 0.75 mm deep) closes the sliver
-# the remesher tears where a sharp fin leading edge meets the body; a finer tolerance passes the memory cap.
-RETRIES = ((3.0, 3.0, 3.0), (3.0, 2.6, 3.0), (3.0, 3.4, 3.0))
+# (tolerance, wall edge, fin fillet) mm and fin edge / wall edge. The remesher tears slivers or crosses triangles at the
+# fins' knife edges: the fillet (vehicles.fillet, at most 0.75 mm deep) closes the root's, finer fin triangles the
+# deflected trailing edge's. A finer tolerance passes the memory cap.
+RETRIES = ((3.0, 3.0, 3.0, 0.4), (3.0, 3.0, 3.0, 0.3), (3.0, 2.6, 3.0, 0.4))
 
 
 def mesh_retry(v):
     """mesh() at each RETRIES setting until one writes."""
-    for tol, edge, fillet in RETRIES:
-        if mesh(v, tol_mm=tol, edge_mm=edge, fillet_mm=fillet):
+    for tol, edge, fillet, fin_ratio in RETRIES:
+        if mesh(v, tol_mm=tol, edge_mm=edge, fillet_mm=fillet, fin_ratio=fin_ratio):
             return True
     return False
 
@@ -209,38 +212,68 @@ def summarize(v, mach, alpha, npz):
         out["fins"].append({"phi": p, "delta": delta, **coeffs(m), "Ch": float(ch.sum())})
     out["x_cp_mm"] = -out["Cm"] * v.diameter / out["CN"] if abs(out["CN"]) > 1e-6 else None
     settings = os.path.join(CFD, tag(v) + ".mesh.json")
-    out["mesh"] = json.load(open(settings)) if os.path.exists(settings) else {"tol_mm": 3.0, "edge_mm": 3.0, "fillet_mm": 0.0}
+    out["mesh"] = json.load(open(settings)) if os.path.exists(settings) else {"tol_mm": 3.0, "edge_mm": 3.0, "fillet_mm": 0.0, "fin_ratio": 0.6}
     out.update(base.history(d))
     return out
 
 
+def done(v, mach, alpha):
+    return os.path.exists(os.path.join(run_dir(v, mach, alpha), "summary.json"))
+
+
+def run_case(v, mach, alpha, run_s=None):
+    """SU2 on one condition, summarised into its run folder."""
+    npz = su2.convert(tag(v))
+    d = run_dir(v, mach, alpha)
+    t0 = time.time()
+    code = base.solve(d, tag(v), mach, alpha, ITERS, RANKS)
+    try:
+        s = summarize(v, mach, alpha, npz)
+        json.dump(s, open(os.path.join(d, "summary.json"), "w"))
+        print(f"{v.name} M{mach:g} a{alpha:g}: exit {code}, CN {s['CN']:.4f} CA {s['CA']:.4f} Cm {s['Cm']:.3f}, "
+              f"rms {s['rms_density']:.2f}, CL spread {s['CL_spread']:.1e} ({time.time() - t0:.0f} s)", flush=True)
+    except Exception as exc:  # the run's log keeps what went wrong
+        print(f"{v.name} M{mach:g} a{alpha:g}: exit {code}, post failed: {exc} ({time.time() - t0:.0f} s)", flush=True)
+    if run_s is not None:
+        run_s[0] = max(run_s[0], time.time() - t0)
+
+
 def run(v, deadline=None, run_s=None):
     """SU2 on each of ``v``'s conditions not yet summarised; none started that would end after ``deadline``."""
-    npz = su2.convert(tag(v))
     for mach, alpha in v.conditions:
-        d = run_dir(v, mach, alpha)
-        if os.path.exists(os.path.join(d, "summary.json")):
+        if done(v, mach, alpha):
             continue
         if deadline and run_s and time.time() + 1.2 * run_s[0] > deadline:
             print(f"{v.name} M{mach:g} a{alpha:g}: skipped, deadline", flush=True)
             continue
-        t0 = time.time()
-        code = base.solve(d, tag(v), mach, alpha, ITERS, RANKS)
-        try:
-            s = summarize(v, mach, alpha, npz)
-            json.dump(s, open(os.path.join(d, "summary.json"), "w"))
-            print(f"{v.name} M{mach:g} a{alpha:g}: exit {code}, CN {s['CN']:.4f} CA {s['CA']:.4f} Cm {s['Cm']:.3f}, "
-                  f"rms {s['rms_density']:.2f}, CL spread {s['CL_spread']:.1e} ({time.time() - t0:.0f} s)", flush=True)
-        except Exception as exc:  # the run's log keeps what went wrong
-            print(f"{v.name} M{mach:g} a{alpha:g}: exit {code}, post failed: {exc} ({time.time() - t0:.0f} s)",
-                  flush=True)
-        if run_s is not None:
-            run_s[0] = max(run_s[0], time.time() - t0)
+        run_case(v, mach, alpha, run_s)
+
+
+def extra(vs):
+    """A grid point beyond the design for the meshed vehicle with the fewest runs: the one farthest (unit Mach, alpha
+    box) from those it has; None when every meshed vehicle has the whole grid."""
+    alphas = vh.ALPHAS if vh.SET == 1 else vh.ALPHAS2
+    grid = np.array([(m, a) for m in vh.MACHS for a in alphas])
+    unit = (grid - grid.min(axis=0)) / np.ptp(grid, axis=0)
+    best = None
+    for v in vs:
+        if not os.path.exists(os.path.join(CFD, tag(v) + ".msh")):
+            continue
+        have = np.array([done(v, m, a) for m, a in grid])
+        if have.all() or not have.any():
+            continue
+        gap = np.min(np.linalg.norm(unit[:, None] - unit[have][None], axis=2), axis=1)
+        gap[have] = -1.0
+        key = (have.sum(), -gap.max())
+        if best is None or key < best[0]:
+            best = (key, v, *map(float, grid[int(np.argmax(gap))]))
+    return None if best is None else best[1:]
 
 
 def batch(vs, hours):
-    """Mesh and run every vehicle until ``hours`` from now; the next vehicle meshes (ntopcl subprocess) while SU2 runs
-    the current one. A failed mesh skips its vehicle; vehicles whose mesh failed before go last."""
+    """Mesh and run every vehicle until ``hours`` from now. Meshes run in an ntopcl subprocess, the next vehicle's while
+    SU2 runs the current one; while a mesh is awaited, SU2 runs extra grid points on meshed vehicles (extra). A failed
+    mesh skips its vehicle; vehicles whose mesh failed before go last."""
     deadline = time.time() + 3600.0 * hours
     run_s = [400.0]
     mesher = {}
@@ -252,6 +285,15 @@ def batch(vs, hours):
         mesher[v.name] = subprocess.Popen([sys.executable, os.path.abspath(__file__), "mesh", v.name], stdout=log,
                                           stderr=subprocess.STDOUT, env=os.environ.copy())
 
+    def await_mesh(v):
+        while mesher[v.name].poll() is None:
+            more = extra(vs) if time.time() + 1.2 * run_s[0] < deadline else None
+            if more:
+                run_case(*more, run_s=run_s)
+                collect()
+            else:
+                time.sleep(30)
+
     os.makedirs(CFD, exist_ok=True)
     failed = [v for v in vs if os.path.exists(os.path.join(CFD, tag(v) + ".log"))
               and not os.path.exists(os.path.join(CFD, tag(v) + ".msh"))]
@@ -259,10 +301,9 @@ def batch(vs, hours):
     for i, v in enumerate(vs):
         if time.time() + run_s[0] > deadline:
             break
+        start_mesh(v)
         if v.name in mesher:
-            mesher[v.name].wait()
-        elif not mesh_retry(v):
-            continue
+            await_mesh(v)
         if i + 1 < len(vs):
             start_mesh(vs[i + 1])
         if not os.path.exists(os.path.join(CFD, tag(v) + ".msh")):
@@ -270,6 +311,9 @@ def batch(vs, hours):
             continue
         run(v, deadline, run_s)
         collect()
+    while time.time() + 1.2 * run_s[0] < deadline and (more := extra(vs)):
+        run_case(*more, run_s=run_s)
+    collect()
     for p in mesher.values():
         if p.poll() is None:
             p.kill()

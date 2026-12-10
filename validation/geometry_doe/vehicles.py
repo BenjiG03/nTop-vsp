@@ -43,6 +43,7 @@ FACTORS = {"fin_scale": (0.7, 1.4), "sweep_deg": (35.0, 62.0), "nose_fineness": 
            "length": (900.0, 1500.0)}
 MACHS = (2.0, 3.0, 4.0, 5.0, 6.0)
 ALPHAS = (0.0, 2.0, 4.0, 8.0, 12.0)
+ALPHAS2 = (-4.0, 0.0, 4.0, 8.0, 12.0)
 COUNT, PER_VEHICLE, SEED = 12, 8, 7
 # Unit sections (n_y, n_z, c, corner) for d = 54 mm before scaling to equal area: inside where n . (y, z) <= c.
 TRAP = (70.0, 30.0, 48.0, 6.0)  # bottom, top, height, corner radius
@@ -351,7 +352,7 @@ def design2(count=18, seed=11):
     from scipy.stats import qmc
     factors = {**FACTORS, "fin_scale": (0.7, 1.3), "delta_pitch": (-10.0, 10.0), "delta_roll": (-4.0, 4.0)}
     u = qmc.LatinHypercube(d=len(factors) + 2, optimization="random-cd", seed=seed).random(count)
-    conds = conditions(count, per=6, seed=seed, alphas=(-4.0, 0.0, 4.0, 8.0, 12.0))
+    conds = conditions(count, per=6, seed=seed, alphas=ALPHAS2)
     out = []
     for i, row in enumerate(u):
         vals = {k: round(lo + (hi - lo) * x, 2) for (k, (lo, hi)), x in zip(factors.items(), row)}

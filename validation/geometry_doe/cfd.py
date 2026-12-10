@@ -46,7 +46,7 @@ MM = 1e-3
 L, A = rk.LENGTH, rk.ANGLE
 ITERS, RANKS = 300, 14
 OUT = os.path.join(HERE, "results", f"su2{vh.SUFFIX}.json")
-ntopcl.MEMORY_CAP_GB = 16.0
+ntopcl.MEMORY_CAP_GB = 24.0  # the largest set-2 vehicle (w12) needs more than 16
 
 
 def _graded(g, field, near_mm, rate, name):

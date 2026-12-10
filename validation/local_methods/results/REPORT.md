@@ -65,7 +65,7 @@ RMS against the measured slope over afterbody lengths 0 to 10 diameters:
 | 5.05 | 1.02 | 5.42 | 2.19 | 3.15 | 2.32 | 0.07 |
 | 6.28 | 0.90 | 4.18 | 1.67 | 2.35 | 1.65 | 0.13 |
 
-First-order methods have no pressure recovery, so their slope grows with afterbody length (TR 1328's own first-order column too). Shock-expansion matches a meridian march (tangent-cone start, Prandtl-Meyer) within 1% at Mach 3; it sits above TR 1328's first-order values, which start from the cone at incidence.
+First-order methods have no pressure recovery, so their slope grows with afterbody length (TR 1328's own first-order column too). TR 1328's first-order method (eq. 20 with eta = 0) starts each meridian from the exact cone at incidence (its Figure 4) with surface total pressure uniform around the cone (Ferri); this solver starts each meridian from the tangent cone at delta_v + alpha cos(phi), so both the start pressure and its total pressure vary with phi. Downstream both carry the perturbation by eq. 17. A 1D march of each start reproduces TR 1328's column within 0.05 and this solver's slopes within 0.2% on all 20 cases; the tangent-cone pressure adds 26% (Mach 3) to 9% (Mach 6.28), the total-pressure term 0 to 7%.
 
 ![Ogive-cylinder slope](tr1328_ogive_cylinder_slope.png)
 

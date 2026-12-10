@@ -279,8 +279,12 @@ def ogive_cylinders(alpha=1.0):
     say()
     table(["Mach", *METHODS, "TR 1328 first-order", "TR 1328 second-order"], rows)
     say("First-order methods have no pressure recovery, so their slope grows with afterbody length (TR 1328's own "
-        "first-order column too). Shock-expansion matches a meridian march (tangent-cone start, Prandtl-Meyer) within "
-        "1% at Mach 3; it sits above TR 1328's first-order values, which start from the cone at incidence.")
+        "first-order column too). TR 1328's first-order method (eq. 20 with eta = 0) starts each meridian from the exact "
+        "cone at incidence (its Figure 4) with surface total pressure uniform around the cone (Ferri); this solver "
+        "starts each meridian from the tangent cone at delta_v + alpha cos(phi), so both the start pressure and its total "
+        "pressure vary with phi. Downstream both carry the perturbation by eq. 17. A 1D march of each start reproduces "
+        "TR 1328's column within 0.05 and this solver's slopes within 0.2% on all 20 cases; the tangent-cone pressure "
+        "adds 26% (Mach 3) to 9% (Mach 6.28), the total-pressure term 0 to 7%.")
     say()
     say("![Ogive-cylinder slope](tr1328_ogive_cylinder_slope.png)")
     say()

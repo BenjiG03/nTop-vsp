@@ -1,8 +1,8 @@
 """Learning curve on the geometry DoE: do the nTop_vsp methods let a fit reach SU2 with fewer SU2 points per vehicle?
 
-    sh build/py.sh validation/geometry_doe/learning.py [ridge bayes kriging pysr]   # results/learning.{json,txt,png}
+    sh build/py.sh validation/geometry_doe/learning.py [ridge bayes kriging pysr pysr:residual ...]   # results/learning.*
 
-Named model families are rerun and merged into results/learning.json (default: all).
+Named model families (or family:inputs) are rerun and merged into results/learning.json (default: all).
 
 Hold out one vehicle, reveal k of its 8 SU2 points (k = 0: none; SEEDS random draws), train on the other vehicles plus
 those k, score the rest. Targets CN, CA, Cm (SU2, no base). Error: RMSE / std over the pool, median over vehicles and
@@ -129,7 +129,7 @@ def predict(model, inputs, tr, te, y, values, columns, params, group, mach, alph
 
 MODELS = [("baseline", "methods"), ("ridge", "reference"), ("ridge", "residual"), ("ridge", "methods"),
           ("bayes", "reference"), ("bayes", "residual"), ("kriging", "reference"), ("kriging", "residual"),
-          ("pysr", "reference"), ("pysr", "methods")]
+          ("pysr", "reference"), ("pysr", "residual"), ("pysr", "methods")]
 
 
 def run(families):
@@ -141,7 +141,7 @@ def run(families):
            "pysr_inputs": list(pysr), "errors": {}}
     if os.path.isfile(OUT + ".json"):
         out["errors"] = json.load(open(OUT + ".json"))["errors"]
-    models = [m for m in MODELS if m[0] in families]
+    models = [m for m in MODELS if m[0] in families or f"{m[0]}:{m[1]}" in families]
     for t in TARGETS:
         spread = float(np.std(y[t]))
         for model, inputs in models:
@@ -191,7 +191,7 @@ def plot(res):
     from vsp_ntop.fit_charts import CATEGORICAL
     fig, axes = plt.subplots(1, len(res["errors"]), figsize=(13, 5), sharey=False)
     style = {"reference": "--", "residual": "-", "methods": ":"}
-    color = {"ridge": CATEGORICAL[0], "bayes": CATEGORICAL[1], "kriging": CATEGORICAL[2], "pysr": CATEGORICAL[3],
+    color = {"ridge": CATEGORICAL[0], "bayes": CATEGORICAL[1], "kriging": CATEGORICAL[2], "pysr": CATEGORICAL[3], "cp-fit": CATEGORICAL[4],
              "baseline": "#555555"}
     for ax, (t, rows) in zip(axes, res["errors"].items()):
         for name, curve in rows.items():

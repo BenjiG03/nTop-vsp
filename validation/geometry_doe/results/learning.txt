@@ -11,7 +11,9 @@ CN                      k=0     k=1     k=2     k=3     k=5
   kriging reference      0.415   0.191   0.143   0.144   0.102
   kriging residual       0.500   0.363   0.337   0.275   0.158
   pysr reference         0.198   0.196   0.197   0.194   0.134
+  pysr residual          0.349   0.339   0.386   0.438   0.195
   pysr methods           0.087   0.126   0.087   0.144   0.046
+  cp-fit methods         0.093   0.095   0.102   0.103   0.074
 
 CA                      k=0     k=1     k=2     k=3     k=5   
   baseline methods       0.441   0.447   0.449   0.425   0.350
@@ -23,7 +25,9 @@ CA                      k=0     k=1     k=2     k=3     k=5
   kriging reference      0.357   0.125   0.124   0.130   0.112
   kriging residual       0.722   0.598   0.459   0.301   0.188
   pysr reference         0.648   0.694   0.631   0.487   0.450
+  pysr residual          0.606   0.622   0.629   0.430   0.314
   pysr methods           0.600   0.431   0.375   0.314   0.221
+  cp-fit methods         0.339   0.346   0.358   0.355   0.332
 
 Cm                      k=0     k=1     k=2     k=3     k=5   
   baseline methods       0.655   0.697   0.671   0.520   0.411
@@ -35,4 +39,6 @@ Cm                      k=0     k=1     k=2     k=3     k=5
   kriging reference      0.392   0.270   0.184   0.116   0.086
   kriging residual       0.173   0.176   0.125   0.113   0.093
   pysr reference         0.272   0.217   0.282   0.254   0.147
+  pysr residual          0.306   0.226   0.308   0.238   0.178
   pysr methods           0.094   0.129   0.080   0.110   0.069
+  cp-fit methods         0.107   0.111   0.104   0.095   0.070

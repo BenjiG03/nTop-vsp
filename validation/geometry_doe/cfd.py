@@ -66,9 +66,9 @@ def tag(v):
 
 
 def surface(g, v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, growth=1.2, fin_ratio=0.6,
-            fillet_mm=0.0):
+            fillet_mm=0.0, roll_deg=0.0):
     """The fluid domain's remeshed boundary, its edge-length field and the vehicle solid (fins filleted to the body
-    with ``fillet_mm`` > 0)."""
+    with ``fillet_mm`` > 0), all turned by ``roll_deg`` about x."""
     k = v.diameter / 54.0
     body = vh.body(g, v, cfd=True)
     fins = vh.fins(g, v)
@@ -76,6 +76,13 @@ def surface(g, v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0
         solid = vh.fillet(g, body, rk.boolean(g, "union", fins, "Fin Set", top=False), v, fillet_mm)
     else:
         solid = rk.boolean(g, "union", [body] + fins, "Vehicle")
+    if roll_deg:
+        def turn(item, name):
+            return g.block("rotate<spatial3d,point,vector,real>[1.1.0]", "implicit",
+                           [item, g.point(0, 0, 0), g.vector(1, 0, 0), g.real(float(np.radians(roll_deg)), A)], name,
+                           top=False)
+        solid = turn(solid, "Vehicle Rolled")
+        fins = [turn(rk.boolean(g, "union", fins, "Fin Set Unrolled", top=False), "Fins Rolled")]
     x0, x1 = -40.0 * k, v.cfd_tail[1] + 60.0 * k
     r0 = 40.0 * k
     r1 = r0 + (x1 - x0) * math.tan(math.radians(half_angle))
@@ -100,13 +107,14 @@ def surface(g, v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0
 
 
 def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, growth=1.2, fin_ratio=0.6,
-         fillet_mm=0.0):
+         fillet_mm=0.0, roll_deg=0.0):
     """The nTop CFD mesh, exported as Fluent .msh, its settings in <tag>.mesh.json; returns True when written."""
     path = os.path.join(CFD, tag(v) + ".msh")
     if os.path.exists(path):
         return True
     g = Graph()
-    remesh, edge, solid = surface(g, v, tol_mm, edge_mm, half_angle, far_mm, rate, growth, fin_ratio, fillet_mm)
+    remesh, edge, solid = surface(g, v, tol_mm, edge_mm, half_angle, far_mm, rate, growth, fin_ratio, fillet_mm,
+                                  roll_deg)
     volume = g.block("vki_volume_mesh<mesh,real_field,real,list<point>>[1.2.0]", "volume_mesh",
                      [remesh, edge, g.real(growth), NONE], "Volume Mesh")
     fe = g.block("fe_volume_mesh<volume_mesh,geometric_order_enum>", "fe_mesh",
@@ -128,8 +136,8 @@ def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, gr
           f"fins x{fin_ratio:g})",
           flush=True)
     if ok:
-        json.dump({"tol_mm": tol_mm, "edge_mm": edge_mm, "fillet_mm": fillet_mm, "fin_ratio": fin_ratio},
-                  open(path[:-4] + ".mesh.json", "w"))
+        json.dump({"tol_mm": tol_mm, "edge_mm": edge_mm, "fillet_mm": fillet_mm, "fin_ratio": fin_ratio,
+                   "roll_deg": roll_deg}, open(path[:-4] + ".mesh.json", "w"))
     if not ok:
         print("\n".join(l[:240] for l in log.splitlines() if "[E]" in l)[:1500], flush=True)
     return ok
@@ -141,12 +149,36 @@ def mesh(v, tol_mm=3.0, edge_mm=3.0, half_angle=20.0, far_mm=100.0, rate=0.3, gr
 RETRIES = ((3.0, 3.0, 3.0, 0.4), (3.0, 3.0, 3.0, 0.3), (3.0, 2.6, 3.0, 0.4))
 
 
+def mesh_roll(v):
+    """Roll that puts the first fin on +y: the mesher's grid is axis-aligned and tears diagonal knife edges."""
+    return -(v.fin_roll_deg % (360.0 / v.fin_count))
+
+
 def mesh_retry(v):
-    """mesh() at each RETRIES setting until one writes."""
+    """mesh() at each RETRIES setting until one writes, rolled by mesh_roll (convert unrolls the nodes)."""
     for tol, edge, fillet, fin_ratio in RETRIES:
-        if mesh(v, tol_mm=tol, edge_mm=edge, fillet_mm=fillet, fin_ratio=fin_ratio):
+        if mesh(v, tol_mm=tol, edge_mm=edge, fillet_mm=fillet, fin_ratio=fin_ratio, roll_deg=mesh_roll(v)):
             return True
     return False
+
+
+_parse_msh = su2.msh2su2.parse_msh
+
+
+def _parse_unrolled(path):
+    """msh2su2.parse_msh, with a rolled mesh's nodes (<tag>.mesh.json roll_deg) turned back to the vehicle's axes."""
+    nodes, zones, names, n_cells = _parse_msh(path)
+    settings = path[:-4] + ".mesh.json"
+    roll = json.load(open(settings)).get("roll_deg", 0.0) if os.path.exists(settings) else 0.0
+    if roll:
+        c, s = np.cos(np.radians(-roll)), np.sin(np.radians(-roll))
+        y, z = nodes[:, 1].copy(), nodes[:, 2].copy()
+        nodes = nodes.copy()
+        nodes[:, 1], nodes[:, 2] = c * y - s * z, s * y + c * z
+    return nodes, zones, names, n_cells
+
+
+su2.msh2su2.parse_msh = _parse_unrolled
 
 
 def run_capped(notebook, log_path, product, timeout=3600, settle=20):

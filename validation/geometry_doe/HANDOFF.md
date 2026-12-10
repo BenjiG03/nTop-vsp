@@ -28,7 +28,7 @@ Branch `aero-fit-surrogates`, pushed through 861af61 (set 2 code and these notes
 - Six conditions per vehicle: Mach 2-6, alpha -4, 0, 4, 8, 12.
 
 Summaries add Cl, Cn and a per-fin `fins` list: phi, delta, the six coefficients, and the hinge moment Ch.
-- Expect about 40 min per vehicle; the next vehicle meshes while SU2 runs. That is roughly 14 vehicles by morning,
+- SU2 takes about 9 min a run while the next vehicle meshes alongside. That is roughly 11 vehicles (66 runs) by morning,
   in design order.
 - Progress: `runs/geometry_doe_2/batch.out`. Results: `results/su2_2.json` (rewritten after each vehicle).
 - Resume after a stop, skipping finished runs:

@@ -18,7 +18,17 @@ Branch `aero-fit-surrogates`, pushed through 861af61 (set 2 code and these notes
 - Cone at Incidence tip start is grid-dependent at high incidence (CN +5% from 8 to 96 rows, 15 deg cone, M 3, a 10).
 - v07 (set 1) failed to mesh; never retried.
 
-## Overnight batch: set 2 (running from about 20:00 for 9.9 h)
+## Set 2 SU2 batch: done 2026-12-11 01:13
+108 runs on 13 vehicles (w01, w03, w04, w06, w08-w13, w15, w16, w18), in `results/su2_2.json`. Five vehicles never
+meshed after all retries: w02, w05, w07, w17 (6 fins) and w14 (rectangle, x4). Rolled meshes (w10, w11, w12, w15,
+w16): fin deflections within 0.11 deg of the design.
+
+Shock-expansion vs SU2 surface Cp, set 1 bodies (2026-12-11): at alpha 0 SE is low everywhere by 0.02 (nose) to
+0.04 (aft), no pressure recovery (TR 1328 second-order would address it). Incidence adds windward +0.02 to +0.06 and
+leeward -0.02 to -0.04: no crossflow, as each meridian marches alone. Windward looks right at alpha 8-12 only because
+the two cancel. No conical Prandtl-Meyer exists (simple waves are planar only).
+
+### Batch notes
 `GEOMETRY_DOE_SET=2`: 18 vehicles `w01..w18` (`results/vehicles_2.{json,png}`):
 - Sections: circle, trapezoid, rectangle, rounded square (50 mm side, 12 mm corners, at d = 54).
 - Fin layouts: +4, x4, 3 (one fin up), 6.
@@ -43,7 +53,7 @@ Summaries add Cl, Cn and a per-fin `fins` list: phi, delta, the six coefficients
   - mesh rolled so the first fin lies on +y; `_parse_unrolled` turns the nodes back when converting to .su2. Fin angles
     and deflections were measured on w15 and w16 against the design, all within 0.06 deg.
   Each run's summary records its mesh settings. w01, w03, w04 and w06 are the old unfilleted, unrolled meshes.
-  w14 still fails, even rolled. A 2 mm tolerance does not help (and stays under the 24 GB cap).
+  w14 failed every retry, even rolled. A 2 mm tolerance does not help (and stays under the 24 GB cap).
 - The batch runs extra Mach-alpha grid points on meshed vehicles while it waits for a mesh. Earlier mesh failures go last.
 - A Windows restart at 04:00 stopped the first batch after 20 runs (`runs/geometry_doe_2/batch_1.out`). Restarted
   around noon on 2026-12-10, for 12 h.

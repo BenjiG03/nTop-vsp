@@ -90,7 +90,7 @@ Command blocks.
 | Surface Cp (VSP) | Scalar Point Map | exported Cp of one case |
 | Surface Pressure (VSP) | Scalar Point Map | the same as p_inf + q Cp (Pa) |
 | Surface Pressure Jump (VSP) | Scalar Point Map | VSPAERO thin-surface jump q ΔCp plus a Reference Pressure |
-| Viscous Correction (VSP) | results path | skin friction at every condition, summed over an OpenVSP model's faces |
+| Viscous Correction (VSP) | results path | skin friction at every condition, on another analysis's exported faces and Cp |
 | Aero Coefficients (VSP) | results path | six coefficient lists from anywhere |
 | Aero Contribution (VSP) and its wrappers | text | one analysis's share of the database: Use, Mach range, Scale |
 | Base Drag Contribution (VSP) | text | base pressure law times a given base area, as a contribution |
@@ -130,7 +130,10 @@ with **Slice Body** and exports the contours to CLI; **Slice Spacing** and **Con
   VSPAERO no finite result). **Force Accounting**: Whole Wing, Exposed Strip (inboard strips' loads removed from
   VSPAERO's `.lod`), or Exposed Strip + Carry-over, which adds TR 1307's $K_{B(W)}$ share of each wing's normal force
   on the body (`carryover.py`: supersonic planar model, slender-body theory elsewhere). On a cruciform rocket exposed
-  strips are 10% under to 5% over SU2's fin lift (Mach 2 to 5).
+  strips are 10% under to 5% over SU2's fin lift (Mach 2 to 5). Local Inclination and Shock-Expansion on Model
+  follow it too (`accounting.py`), and so Viscous Correction on their faces: Exposed Strip is CompGeom's exposed faces;
+  Whole Wing the wing's whole surface, inside the body too (at its own normals; an Extension's root cap left out);
+  Carry-over adds the same term to their face sums.
 - **Fit check**: `<case>.ntvsp.model.csv`, **OpenVSP Model Check (VSP)**. X-59: 0.1 to 10 mm mean per component,
   largest 435 mm at the nacelle inlet step. The whole model takes about 70 s in nTop.
 - **Slicer conventions** (nTop 6.3.3): contours come in the frame's axes, except along exactly ±x, ±y, ±z where they
@@ -200,11 +203,10 @@ coefficient table. The fitted design is within 1 to 2% of hand-written designs.
 
 - **Modified Newtonian (VSP)**: Cp = Cp_max max(−n·V, 0)², n the unit gradient of the body's field; one Surface
   Integral per component. Cp_max: Rayleigh pitot (Modified) or 2 (Classical), times the **Cp Max Factor** (a
-  scalar field, default 1; also on Local Inclination and Viscous Correction). No self-shadowing.
+  scalar field, default 1; also on Local Inclination). No self-shadowing.
 - **Local Inclination on Model / on Mesh (VSP)** (`run_local_inclination.py`): a faces step, then **Local
   Inclination (VSP)**, the shared solver. On Model: OpenVSP's CompGeom trims the components and **Components** picks
-  the exposed wings, bodies (every other component) or both (needs `VSP_PATH`); Viscous Correction lists its faces
-  the same way. On Mesh: any nTop mesh, exported to STL. Normals are the faces' own, exact on flat faces; on curved
+  the exposed wings, bodies (every other component) or both (needs `VSP_PATH`). On Mesh: any nTop mesh, exported to STL. Normals are the faces' own, exact on flat faces; on curved
   bodies give the optional **Body** (its gradient), as faceted noses can double CA. With a Body, the log reports how
   well its normals match the faces; under half the area within 25° is an error.
 - **Method** (`local_methods.py`): **Modified Newtonian**, Cp_max sin²δ, shadowed leeward; **Tangent Wedge** (exact
@@ -220,11 +222,13 @@ coefficient table. The fitted design is within 1 to 2% of hand-written designs.
   A sharp ridge past detachment is sonic at the corner, behind a normal shock. **Tip Start**: Tangent Cone (each
   streamline from the cone of its own inclination) or Cone at Incidence (Stone's first-order yawed cone about the
   tip's axis, total pressure uniform: NACA TR 1328's first-order method, matched within 0.4%); neither is generally
-  closer to data. Forces sum CompGeom's exposed faces,
+  closer to data. **Corner Shocks**: Oblique (2D) or Conical (the exact cone of half angle the turn, at the local
+  Mach). Forces sum CompGeom's exposed faces,
   each with its cell's Cp; no junction flow or shadowing. Validation: `validation/shock_expansion/results/REPORT.md`.
-- **Viscous Correction (VSP)**: skin friction at the Newtonian (or freestream) edge state, Eckert laminar, van
-  Driest II turbulent, sudden transition, summed over the faces (`run_viscous_mesh.py`); running lengths start at
-  each component's most upstream point. The edge state is computed once per (Mach, alpha, beta); each altitude adds
+- **Viscous Correction (VSP)**: skin friction with another analysis's Cp as the edge state (**Pressures**: its
+  Results, Export Pressures On: Local Inclination on Model or Mesh, Shock-Expansion, VSPAERO thick components, Apply
+  Cp Fit), summed over the faces it exported; Eckert laminar, van Driest II turbulent, sudden transition
+  (`run_viscous.py`); running lengths start at each component's most upstream face centroid. The edge state is computed once per (Mach, alpha, beta); each altitude adds
   only its Reynolds numbers.
 
 Axes: x along **Aft Axis**, z toward **Up Axis**. Modified Newtonian (VSP) writes

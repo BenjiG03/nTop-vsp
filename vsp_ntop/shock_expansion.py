@@ -5,7 +5,8 @@ index space, where the flow direction is constant per cell, so the path crosses 
 pole (tip: tangent cone, or the cone at incidence), a ridge where the upstream directions of two cells meet (leading edge: tangent wedge), a
 stagnation point, or an open grid boundary. On a smooth line of convergence (an attachment line) it slides along the
 grid edge instead. The march carries J = nu + delta and ln(p0 / p_inf) from the start state: isentropic turns keep
-both, compression runs above ``threshold`` take one oblique shock. A ridge too steep for an attached start is sonic
+both, compression runs above ``threshold`` take one shock: oblique, or (``corner_shock="conical"``) the cone's of half
+angle the turn, at the local Mach. A ridge too steep for an attached start is sonic
 at the corner (behind a normal shock) up to the Newtonian sonic inclination, and blunt (modified Newtonian) above. Tracing depends only on the flow direction and is
 reduced to each cell's start and compression corners, so each Mach number costs one pass over those.
 """
@@ -32,6 +33,9 @@ TABLE = 2049  # start-state table points over delta in [-pi/2, pi/2]
 TIP, RIDGE, BOUNDARY, SMOOTH, UNFINISHED = 0, 1, 2, 3, 4
 LEADING = ("auto", "wedge", "cone")
 TIP_STARTS = ("tangent_cone", "cone_at_incidence")
+CORNER_SHOCKS = ("oblique", "conical")
+CONE_LX = np.linspace(np.log(0.005), np.log(60.0), 161)  # ln(M - 1) of a conical corner's upstream Mach
+CONE_S = 257  # conical corner states per Mach, evenly over 0..detachment
 
 
 class Grid(NamedTuple):
@@ -258,11 +262,27 @@ def _oblique(theta, m, g):
 
 
 @nb.njit(cache=True)
-def _corner(nu_up, lp0_up, turn, g):
-    """(nu, ln p0) after a compression corner of ``turn``: oblique shock, or past detachment the normal-shock total
-    pressure loss with modified Newtonian on the state before the corner."""
+def _corner(nu_up, lp0_up, turn, g, conical, cone):
+    """(nu, ln p0) after a compression corner of ``turn``: oblique shock, or (``conical``) the surface state of the
+    cone of half angle ``turn`` at the upstream Mach (``cone``: corner_cones' table); past detachment the normal-shock
+    total pressure loss with modified Newtonian on the state before the corner."""
     m_up, q_up = _state(nu_up, g)
-    if turn <= _limit(m_up, g):
+    if conical:
+        x = (np.log(max(m_up - 1.0, 1e-12)) - cone[0, 0]) / cone[0, 1]
+        i = min(max(int(x), 0), cone.shape[0] - 3)
+        f = min(max(x - i, 0.0), 1.0)
+        a, b = cone[1 + i], cone[2 + i]
+        limit = a[2] + f * (b[2] - a[2])
+        if turn <= limit:
+            ns = (cone.shape[1] - 3) // 2
+            u = turn / limit * (ns - 1)
+            j = min(int(u), ns - 2)
+            h = u - j
+            m2 = (1 - f) * ((1 - h) * a[3 + j] + h * a[4 + j]) + f * ((1 - h) * b[3 + j] + h * b[4 + j])
+            k = 3 + ns + j
+            tr = (1 - f) * ((1 - h) * a[k] + h * a[k + 1]) + f * ((1 - h) * b[k] + h * b[k + 1])
+            return _ext_nu(m2, g), lp0_up + np.log(tr)
+    elif turn <= _limit(m_up, g):
         m2, _, tr = _oblique(turn, m_up, g)
         return _ext_nu(m2, g), lp0_up + np.log(tr)
     lp0 = lp0_up + np.log(normal_shock_total(m_up, g))
@@ -312,6 +332,30 @@ def _cone_states(delta, m, g):
     total = np.interp(d, theta, tr)
     mach = _mach_from_q(np.minimum(p / (_p0(m, g) * total), 1.0), g)
     return np.vstack([mach, p, total]), float(theta[-1])
+
+
+_CONES = {}
+
+
+def corner_cones(gamma=1.4):
+    """Conical corner table (cached): row 0 (ln(M - 1) start, step); then per upstream Mach (CONE_LX) its detachment
+    half angle at column 2, and on CONE_S half angles evenly over 0..detachment the cone's surface Mach, then the shock's
+    total-pressure ratio."""
+    g = float(gamma)
+    if g not in _CONES:
+        tab = np.zeros((1 + CONE_LX.size, 3 + 2 * CONE_S))
+        tab[0, :2] = CONE_LX[0], CONE_LX[1] - CONE_LX[0]
+        frac = np.linspace(0.0, 1.0, CONE_S)
+        for i, lx in enumerate(CONE_LX):
+            m = 1.0 + np.exp(lx)
+            limit = _cone_states(np.zeros(1), m, g)[1]
+            (mach, _, total), _ = _cone_states(frac * limit * (1.0 - 1e-9), m, g)
+            tab[1 + i, 2], tab[1 + i, 3:3 + CONE_S], tab[1 + i, 3 + CONE_S:] = limit, mach, total
+        _CONES[g] = tab
+    return _CONES[g]
+
+
+_NO_CONES = np.zeros((3, 5))
 
 
 def blunt_match(m, g):
@@ -644,7 +688,7 @@ def _lookup(tab, row, d):
 
 @nb.njit(parallel=True, cache=True)
 def _march(kind, start_delta, side_delta, delta, count, corners, J, P, blunt_at, consts, leading, threshold, start_tip,
-           yaw, incidence):
+           yaw, incidence, conical_corners, cone):
     m, g, nu_inf, P_inf, j_blunt, p_blunt, match_delta, eps, sonic, floor = consts
     n = kind.size
     cp, mach = np.empty(n), np.empty(n)
@@ -679,7 +723,7 @@ def _march(kind, start_delta, side_delta, delta, count, corners, J, P, blunt_at,
                 d0, d1 = corners[c, k, 0], corners[c, k, 1]
                 nu0 = Jc - d0
                 if nu0 > 0.0 and d1 - d0 > threshold:
-                    nu1, Pc = _corner(nu0, Pc, d1 - d0, g)
+                    nu1, Pc = _corner(nu0, Pc, d1 - d0, g, conical_corners, cone)
                     Jc = nu1 + d1
         d = delta[c]
         if blunt and d >= match_delta:
@@ -699,35 +743,43 @@ def _march(kind, start_delta, side_delta, delta, count, corners, J, P, blunt_at,
 
 
 def march(t: Trace, mach, gamma=1.4, leading="auto", separated="freestream", threshold_deg=5.0,
-          tip_start="tangent_cone"):
+          tip_start="tangent_cone", corner_shock="oblique"):
     """(Cp, local Mach) of every cell at freestream ``mach`` along traces ``t``. ``tip_start``: a tip's streamlines
     start from the tangent cone of their own inclination, or (``cone_at_incidence``) from the cone at incidence:
-    Stone's exact first-order yawed cone about the tip's axis, total pressure uniform (NACA TR 1328)."""
+    Stone's exact first-order yawed cone about the tip's axis, total pressure uniform (NACA TR 1328).
+    ``corner_shock``: compression corners take the oblique shock, or (``conical``) the cone's (corner_cones)."""
     if tip_start not in TIP_STARTS:
         raise ValueError(f"tip_start = {tip_start}: expected one of {', '.join(TIP_STARTS)}")
+    if corner_shock not in CORNER_SHOCKS:
+        raise ValueError(f"corner_shock = {corner_shock}: expected one of {', '.join(CORNER_SHOCKS)}")
     lw = law(mach, gamma, separated)
+    conical = corner_shock == "conical"
     return _march(t.kind, t.start_delta, t.side_delta, t.delta, t.count, t.corners, lw.J, lw.P, lw.blunt_at, lw.consts,
                   LEADING.index(leading), np.radians(threshold_deg), t.start_tip, lw.yaw[None, :],
-                  tip_start == "cone_at_incidence")
+                  tip_start == "cone_at_incidence", conical, corner_cones(gamma) if conical else _NO_CONES)
 
 
 def coefficients(g: Grid, conds, axes, ref, gamma=1.4, leading="auto", separated="freestream", threshold_deg=5.0,
-                 corner_length=None, faces=None, tip_start="tangent_cone"):
+                 corner_length=None, faces=None, tip_start="tangent_cone", corner_shock="oblique", carry=None):
     """[CA, CY, CN, Cl, Cm, Cn] (k, 6) per condition (``conds``: Mach, AoA, Beta columns); one trace per flow
     direction, one march per Mach number in it. ``axes`` (x, y, z) of the body in grid axes, ``ref`` (Sref, bref,
     cref, moment point). ``faces`` (cell, centroids, outward vector areas) to sum instead of the cells: each face
-    takes its cell's Cp."""
+    takes its cell's Cp. ``carry``: accounting.Carry over those faces, the fins' carry-over."""
     R = np.column_stack(axes)
     cell, centroid, area = (np.arange(len(g.surf)), g.centroid, g.area) if faces is None else faces
-    G = np.zeros((len(g.surf), 6))
-    np.add.at(G, cell, np.hstack([area, np.cross(centroid - np.asarray(ref[3], float), area)]))
+    centre = np.asarray(ref[3], float)
+    G = np.zeros((len(g.surf), 6 + (carry.columns.shape[1] if carry else 0)))
+    np.add.at(G, cell, np.hstack([area, np.cross(centroid - centre, area)] + ([carry.columns] if carry else [])))
     V, d_of = mk.directions(conds, R)
     machs = np.asarray(conds["Mach"], float)
-    raw = np.empty((len(machs), 6))
+    raw = np.empty((len(machs), G.shape[1]))
     for d in range(len(V)):
         t = trace(g, V[d], threshold_deg, corner_length)
         rows = np.nonzero(d_of == d)[0]
         for m in np.unique(machs[rows]):
-            cp, _ = march(t, m, gamma, leading, separated, threshold_deg, tip_start)
+            cp, _ = march(t, m, gamma, leading, separated, threshold_deg, tip_start, corner_shock)
             raw[rows[machs[rows] == m]] = cp @ G
+    raw, extra = raw[:, :6], raw[:, 6:]
+    if carry:
+        carry.apply(raw, extra, machs, centre)
     return mk.to_coefficients(raw, R, ref)

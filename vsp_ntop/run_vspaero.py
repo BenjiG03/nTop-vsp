@@ -10,6 +10,7 @@ import re
 
 import numpy as np
 
+from . import accounting as AC
 from . import adb
 from . import pressure
 from . import vspgeom
@@ -443,26 +444,15 @@ def exposed_accounting(header, data, lod_path, wings, s: Settings, log):
         + (f"carried {100 * min(shares):.0f} to {100 * max(shares):.0f}% of the inviscid lift" if shares else ""))
 
 
-def read_carryover(model_vsp3):
-    """Each copy of the wings with Force Accounting Exposed Strip + Carry-over, as OpenVSP Model measured it
-    (``.ntvsp.carryover.csv``)."""
-    path = model_vsp3[:-5] + ".ntvsp.carryover.csv"
-    if not os.path.isfile(path):
-        return []
-    with open(path, newline="", encoding="utf-8") as f:
-        return [{k: (v if k in ("Name", "Body") else float(v)) for k, v in r.items()} for r in csv.DictReader(f)]
-
-
 def carryover_accounting(header, data, lod_path, fins, s: Settings, log):
     """Add the lift each fin carries onto the body (TR 1307 K_B(W), ``carryover.py``) to every case: K_B(W) times
     the fin's own force along its normal (its exposed strips in VSPAERO's spanwise loads), along that normal, at the
     planar model's centre of the carried load."""
-    from . import carryover as CO
     cases = read_lod(lod_path)
     sref, ref = s.real("sref"), {"bref": s.real("bref"), "cref": s.real("cref")}
     xyz = np.array([s.real("xcg"), s.real("ycg"), s.real("zcg")])
     col = {h: i for i, h in enumerate(header)}
-    factors, notes = {}, {}
+    notes = {}
     for row in data:
         mach, a, b = (row[col[c]] for c in ("Mach", "AoA", "Beta"))
         strips = cases[tuple(round(v, 6) for v in (mach, a, b))]
@@ -473,15 +463,11 @@ def carryover_accounting(header, data, lod_path, fins, s: Settings, log):
             along, off = p @ sv, np.abs((p - q) @ nv)
             on = (f["Root"] * (1.0 - 1e-6) <= along) & (along <= f["Semispan"] * 1.02) & (off <= 0.05 * f["Semispan"])
             fin_n = (strips[on, 20:23] @ nv) @ strips[on, 9] / sref
-            key = (f["Name"], f["Copy"], round(mach, 6))
-            if key not in factors:
-                factors[key] = CO.body_factor(mach, f["Root"], f["Semispan"], f["Root_Chord"], f["Tip_Chord"],
-                                              f["LE_Slope"], f["Planform"], f["Body_Width"], f["Body_Length"])
-            k, xi, eta, method = factors[key]
+            k, at, method = AC.carry_load(f, mach)
             notes[(f["Name"], round(mach, 6))] = (k, method)
             d_force = k * fin_n * nv
             force += d_force
-            moment += np.cross(q + [xi, 0.0, 0.0] - eta * sv - xyz, d_force)
+            moment += np.cross(at - xyz, d_force)
         v, lift, side = wind_axes(a, b)
         add = {"L": lift @ force, "D": v @ force, "S": side @ force, "Fx": force[0], "Fy": force[1], "Fz": force[2],
                "Mx": moment[0] / ref["bref"], "My": moment[1] / ref["cref"], "Mz": moment[2] / ref["bref"]}
@@ -491,8 +477,7 @@ def carryover_accounting(header, data, lod_path, fins, s: Settings, log):
                     row[col[name]] += float(v)
         if "L/D" in col and abs(row[col["CDtot"]]) > 1e-12:
             row[col["L/D"]] = row[col["CLtot"]] / row[col["CDtot"]]
-    for (name, mach), (k, method) in sorted(notes.items()):
-        log(f"carry-over (TR 1307): {name} at Mach {mach:g}: K_B(W) {k:.3f} ({method})")
+    AC.log_carry(notes, log)
 
 
 def main(settings_path):
@@ -577,7 +562,7 @@ def main(settings_path):
                   ["Case"] + [clean(h) for h in header] + ["Converged"],
                   [[i] + list(row) + [f] for i, (row, f) in enumerate(zip(data, flags), start=1)])
         exposed_accounting(header, data, os.path.join(work, case + ".lod"), wings, s, log)
-        fins = read_carryover(model)
+        fins = AC.read_carryover(model)
         if fins:
             carryover_accounting(header, data, os.path.join(work, case + ".lod"), fins, s, log)
     write_csv(os.path.join(work, case + ".ntvsp.polar.csv"), ["Case"] + [clean(h) for h in header] + ["Converged"],

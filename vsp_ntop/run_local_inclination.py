@@ -14,9 +14,11 @@ import sys
 import numpy as np
 import pandas as pd
 
+from . import accounting as AC
 from . import local_methods as lm
 from . import mesh_kernels as mk
 from . import pressure
+from . import vspgrid
 from .common import (DriverError, Log, Settings, find_openvsp, main_wrapper, run_vspscript, vsp_path,
                      write_point_map, write_table)
 from .flight import Flight, table
@@ -170,29 +172,65 @@ def model_faces(model, components, vsp_dir, base):
             kinds[v[2]] = v[1]
     xyz, tris, tags = read_tri(base + ".tri")
     tri, part, names = select_faces(xyz, tris, tags, read_tkey(base + ".tkey"), kinds, components)
+    tri, part, buried = whole_wing_faces(model, tri, part, names, vsp_dir, work, stem, log)
     write_stl(base + ".ntvsp.mesh.stl", tri / MM)
-    n = _write_faces(base, part, names, components)
+    n = _write_faces(base, part, names, components, buried, os.path.abspath(model))
     log(f"{n} faces of {', '.join(names)}, the exposed surface ({components}) of {os.path.basename(model)}")
     log.close()
     return n
 
 
+def _triangles(P):
+    """Outward triangles of a structured surface (nu, nw, 3), closed in w (as ``shock_expansion.grid``)."""
+    P = np.asarray(P, float)
+    if np.abs(P[:, -1] - P[:, 0]).max() <= 1e-9 * np.ptp(P.reshape(-1, 3), axis=0).max():
+        P = P[:, :-1]
+    A, B = P[:-1], P[1:]
+    C, D = np.roll(B, -1, axis=1), np.roll(A, -1, axis=1)
+    t = np.concatenate([np.stack([A, B, C], axis=-2).reshape(-1, 3, 3), np.stack([A, C, D], axis=-2).reshape(-1, 3, 3)])
+    v = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    return t if np.sum(t.mean(axis=1) * v) >= 0.0 else t[:, ::-1]
+
+
+def whole_wing_faces(model, tri, part, names, vsp_dir, work, stem, log):
+    """Force Accounting Whole Wing: the wing's own surface (its OpenVSP grid, an extended root's cap left out)
+    replaces its exposed faces. Returns (triangles, part, buried: faces inboard of the wing's own root)."""
+    buried = np.zeros(len(tri), bool)
+    wings = [w for w in AC.whole(AC.read_wings(model)) if w["Name"] in names]
+    if not wings:
+        return tri, part, buried
+    grids = vspgrid.model_grids(model, "wings", vsp_dir, work, log, stem=stem + ".grid")
+    for w in wings:
+        k = names.index(w["Name"])
+        own = np.concatenate([_triangles(s.nodes) for s in grids if s.name == w["Name"]])
+        v = np.cross(own[:, 1] - own[:, 0], own[:, 2] - own[:, 0])
+        n = v / np.maximum(np.linalg.norm(v, axis=1), 1e-300)[:, None]
+        own = own[faces_kept(own) & ~AC.root_cap(own.mean(axis=1), n, w)]
+        inside = AC.buried(own.mean(axis=1), w)
+        tri, buried = np.concatenate([tri[part != k], own]), np.concatenate([buried[part != k], inside])
+        part = np.concatenate([part[part != k], np.full(len(own), k)])
+        log(f"{w['Name']} (Whole Wing): its own surface, {len(own)} faces, {inside.sum()} of them inside the body")
+    return tri, part, buried
+
+
 def mesh_faces(base):
     """The faces of ``<base>.ntvsp.mesh.stl`` (mm, written by nTop's Export Mesh), one part "Mesh"."""
-    return _write_faces(base, np.zeros(len(read_stl(base + ".ntvsp.mesh.stl")), int), ["Mesh"], "mesh")
+    n = len(read_stl(base + ".ntvsp.mesh.stl"))
+    return _write_faces(base, np.zeros(n, int), ["Mesh"], "mesh", np.zeros(n, bool), "")
 
 
-def _write_faces(base, part, names, scope):
-    """Each kept face's part (``.mesh_parts.csv``), the part names, the scope (all, wings, bodies or mesh) and the
-    faces' point map for nTop (x, y, z in mm, area)."""
+def _write_faces(base, part, names, scope, buried, model):
+    """Each kept face's part and whether it is inside the body (``.mesh_parts.csv``), the part names, the scope
+    (all, wings, bodies or mesh), the OpenVSP model (for its Force Accounting) and the faces' point map for nTop (x,
+    y, z in mm, area)."""
     c, s, kept = faces(base + ".ntvsp.mesh.stl")
     if not len(c):
         raise DriverError(f"{base}.ntvsp.mesh.stl has no faces")
-    np.savetxt(base + ".ntvsp.mesh_parts.csv", part[kept], fmt="%d")
+    np.savetxt(base + ".ntvsp.mesh_parts.csv", np.column_stack([part[kept], buried[kept]]), fmt="%d")
     with open(base + ".ntvsp.mesh_part_names.txt", "w", encoding="utf-8") as f:
         f.write("".join(n + "\n" for n in names))
     with open(base + ".ntvsp.mesh_scope.txt", "w", encoding="utf-8") as f:
-        f.write(scope + "\n")
+        f.write(scope + "\n" + model + "\n")
     write_point_map(base + ".ntvsp.mesh_faces.csv", c, np.linalg.norm(s, axis=1))
     return len(c)
 
@@ -255,12 +293,12 @@ def face_cp(normals, cp_max_factor, c, mode, gamma=1.4, method="newtonian", expa
 
 
 def coefficients(centroids, vector_areas, normals, cp_max_factor, conds, mode, axes, ref, gamma=1.4,
-                 method="newtonian", expansion="prandtl_meyer", separated="freestream"):
+                 method="newtonian", expansion="prandtl_meyer", separated="freestream", carry=None):
     """DataFrame of HEADER, one row per condition (``conds``: DataFrame with Mach, AoA, Beta). Lengths in metres,
-    areas in m^2."""
+    areas in m^2. ``carry``: accounting.Carry, the fins' carry-over."""
     R = np.column_stack(axes)
     centre = np.asarray(ref[3], float)
-    G = np.hstack([vector_areas, np.cross(centroids - centre, vector_areas)])
+    G = np.hstack([vector_areas, np.cross(centroids - centre, vector_areas)] + ([carry.columns] if carry else []))
     V, d_of = mk.directions(conds, R)
     machs = conds["Mach"].to_numpy(float)
     cpm_face = np.ones(len(normals)) if cp_max_factor is None else np.asarray(cp_max_factor, float)
@@ -273,6 +311,9 @@ def coefficients(centroids, vector_areas, normals, cp_max_factor, conds, mode, a
                           np.array([t[1] for t in laws]), cpm_cond, cpm_face, m_of.ravel(), mk.TABLE_POINTS)
     else:
         raw = mk.newtonian_sums(normals, G, V, cpm_face)[d_of] * cpm_cond[:, None]
+    raw, extra = raw[:, :6], raw[:, 6:]
+    if carry:
+        carry.apply(raw, extra, machs, centre)
     out = pd.DataFrame(mk.to_coefficients(raw, R, ref), columns=HEADER[3:9])
     out.insert(0, "Beta", conds["Beta"].to_numpy(float))
     out.insert(0, "AoA", conds["AoA"].to_numpy(float))
@@ -306,12 +347,16 @@ def read_values(base, centroids_mm):
     return out
 
 
-def unit_normals(gradients, vector_areas, log):
-    """The implicit's unit normals; where its gradient vanishes or is not finite, the face's own normal. Without
-    gradients (None), the faces' own normals."""
+def unit_normals(gradients, vector_areas, log, own=None):
+    """The implicit's unit normals; where its gradient vanishes or is not finite, or at ``own`` faces (inside the
+    body), the face's own normal. Without gradients (None), the faces' own normals."""
     if gradients is None:
         log("normals: the faces' own (no Body)")
         return vector_areas / np.linalg.norm(vector_areas, axis=1)[:, None]
+    if own is not None and own.any():
+        n = vector_areas / np.linalg.norm(vector_areas, axis=1)[:, None]
+        n[~own] = unit_normals(gradients[~own], vector_areas[~own], log)
+        return n
     g = np.where(np.isfinite(gradients), gradients, 0.0)
     norm = np.linalg.norm(g, axis=1)
     bad = norm < 1e-9
@@ -348,15 +393,17 @@ def faces_base(s: Settings, base):
 def model_mesh(s: Settings, base, log):
     """The faces in metres: (centroids, vector areas, unit normals, Cp Max Factor, component of each face). The
     normals are the Body's gradient (nTop's exports under ``base``), or the faces' own when the Body is the block's
-    placeholder."""
+    placeholder or the face is inside the body (a Whole Wing's)."""
     at = faces_base(s, base)
     c_mm, s_mm2, _ = faces(at + ".ntvsp.mesh.stl")
-    parts = np.loadtxt(at + ".ntvsp.mesh_parts.csv", dtype=int, ndmin=1)
-    if len(parts) != len(c_mm):
-        raise DriverError(f"{at}.ntvsp.mesh_parts.csv has {len(parts)} rows for {len(c_mm)} faces")
+    parts = np.loadtxt(at + ".ntvsp.mesh_parts.csv", dtype=int, ndmin=2)
+    if len(parts) != len(c_mm) or parts.shape[1] != 2:
+        raise DriverError(f"{at}.ntvsp.mesh_parts.csv has {len(parts)} rows of {parts.shape[1]} for {len(c_mm)} faces "
+                          "(rerun the faces step)")
+    parts, inside = parts[:, 0], parts[:, 1].astype(bool)
     factor, gradient = read_values(base, c_mm)
     vector_areas = s_mm2 * MM * MM
-    normals = unit_normals(None if no_body(s.real("body_check")) else gradient, vector_areas, log)
+    normals = unit_normals(None if no_body(s.real("body_check")) else gradient, vector_areas, log, inside)
     if not np.all(np.isfinite(factor)) or factor.min() < 0.0:
         raise DriverError("the Cp Max Factor is negative or not finite at some faces")
     if np.ptp(factor) > 0.0 or factor[0] != 1.0:
@@ -393,8 +440,11 @@ def main(settings_path):
                               f"{', '.join(f'{m:g}' for m in sub)} in [Mach Min, Mach Max); set Mach Min above 1")
     at = faces_base(s, base)
     with open(at + ".ntvsp.mesh_scope.txt", encoding="utf-8") as f:
-        components = f.read().strip()
+        components, model = (f.read().splitlines() + [""])[:2]
     centroids, vector_areas, normals, factor, parts = model_mesh(s, base, log)
+    names = np.array(read_part_names(at))[parts]
+    fins = [f for f in AC.read_carryover(model) if f["Name"] in names] if model else []
+    carry = AC.Carry(fins, names, centroids, vector_areas) if fins else None
     closure = np.linalg.norm(vector_areas.sum(axis=0)) / np.linalg.norm(vector_areas, axis=1).sum()
     law = ("Modified Newtonian" if not impact else
            f"tangent {impact} + {'Prandtl-Meyer' if expansion == 'prandtl_meyer' else 'Newtonian shadow'}"
@@ -407,11 +457,12 @@ def main(settings_path):
     axes = frame([s.real(f"aft_{c}") for c in "xyz"], [s.real(f"up_{c}") for c in "xyz"])
     removed = pressure.clear(base)
     out = coefficients(centroids, vector_areas, normals, factor, conds, mode, axes, fl.ref, method=method,
-                       expansion=expansion, separated=separated)
+                       expansion=expansion, separated=separated, carry=carry)
+    if carry:
+        AC.log_carry(carry.notes, log)
     if export:
         R = np.column_stack(axes)
-        names = read_part_names(at)
-        pressure.write_faces(base, centroids, vector_areas, normals, [names[p] for p in parts])
+        pressure.write_faces(base, centroids, vector_areas, normals, list(names))
         cases = pressure.cases_at(fl, conds)
         for (m, a, b), at in cases.groupby(["Mach", "AoA", "Beta"]):
             cp = face_cp(normals @ R, factor, {"Mach": m, "AoA": a, "Beta": b}, mode, method=method,

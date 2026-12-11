@@ -18,7 +18,7 @@ from vsp_ntop import run_body_lift as bl
 from vsp_ntop import run_database as db
 from vsp_ntop import run_flight
 from vsp_ntop import run_local_inclination as rm
-from vsp_ntop import run_viscous_mesh as rv
+from vsp_ntop import run_viscous as rv
 from vsp_ntop.common import DriverError
 from vsp_ntop.geometry import wind_axes
 
@@ -122,16 +122,18 @@ def test_friction_matches_the_ntop_graph(meshes, body, mode, inviscid, transitio
     field = np.random.default_rng(1).uniform(0.8, 1.2, len(n))
     verts = np.unique(tri.reshape(-1, 3), axis=0)
     conds = conditions((0.6, 2.0, 6.0), alphas=(-40.0, 0.0, 10.0, 25.0), altitudes=(0.0, 8000.0, 20000.0))
-    got = rv.friction(cen, va, n, verts, field, conds, mode, inviscid, AXES, REF, transition, wall_t or 0.0)
+
+    def edge_cp(mach, aoa, beta):  # any analysis's exported Cp: here Modified Newtonian, or the freestream
+        if inviscid == "freestream":
+            return np.zeros(len(n))
+        return rm.cp_max(mach, mode) * field * np.maximum(-(n @ wind_axes(aoa, beta)[0]), 0.0) ** 2
+    got = rv.friction(cen, va, n, verts, edge_cp, conds, AXES, REF, transition, wall_t or 0.0)
     keys = ["Mach", "Altitude", "AoA", "Beta"]
     assert (got[keys].to_numpy() == conds[keys].to_numpy()).all()
     worst = 0.0
     for i, c in enumerate(conds.to_dict("records")):
         v = wind_axes(c["AoA"], c["Beta"])[0]
-        cp = np.zeros(len(n))
-        if inviscid == "newtonian":
-            cp = rm.cp_max(c["Mach"], mode) * field * np.maximum(-(n @ v), 0.0) ** 2
-        raw = skin_friction(cp, n, cen, np.linalg.norm(va, axis=1), v, (verts @ v).min(), c["Mach"], c["Pressure"],
+        raw = skin_friction(edge_cp(c["Mach"], c["AoA"], c["Beta"]), n, cen, np.linalg.norm(va, axis=1), v, (verts @ v).min(), c["Mach"], c["Pressure"],
                             c["Temperature"], cen - REF[3], transition, wall_t)
         want = np.concatenate([raw[:3] / REF[0], raw[3:] / (REF[0] * REF[2])])
         worst = max(worst, np.abs(got.loc[i, COLS].to_numpy(float) - want).max() / np.abs(want).max())
@@ -146,7 +148,7 @@ def test_low_speed_plate_friction(layer, transition, cf):
     n = unit(va)
     conds = conditions((0.05,), alphas=(0.0,), betas=(0.0,))
     ref = REF[:3] + ((0.0, 0.0, 0.0),)  # in the plate's plane
-    got = rv.friction(cen, va, n, np.unique(tri.reshape(-1, 3), axis=0), None, conds, "modified", "freestream", AXES,
+    got = rv.friction(cen, va, n, np.unique(tri.reshape(-1, 3), axis=0), lambda *_: np.zeros(len(n)), conds, AXES,
                       ref, transition)
     c = conds.iloc[0]
     rho, speed = c.Pressure / (287.05 * c.Temperature), 0.05 * np.sqrt(1.4 * 287.05 * c.Temperature)
@@ -155,6 +157,27 @@ def test_low_speed_plate_friction(layer, transition, cf):
     want = (cf(re) * np.linalg.norm(va[wet], axis=1)).sum() / REF[0]
     assert got.CA[0] == pytest.approx(want, rel=2e-3)
     assert abs(got.CN[0]) < 1e-9 * want and abs(got.Cm[0]) < 1e-6 * want
+
+
+def test_edge_pressures_from_an_analysis_export(tmp_path):
+    """The edge Cp is read from another analysis's export: any case at the (Mach, alpha, beta), its first rows the
+    faces; a condition without a file, or files on other points, is an error."""
+    from vsp_ntop import pressure
+    base = str(tmp_path / "li")
+    _, cen, va = box(np.array([0.1, 0.06, 0.02]), 2)
+    pressure.write_faces(base, cen, va, unit(va), ["Box"] * len(cen))
+    conds = conditions((2.0, 4.0), alphas=(0.0, 5.0), betas=(0.0,), altitudes=(0.0, 10000.0))
+    conds.insert(0, "Case", np.arange(1, len(conds) + 1))
+    for r in conds.itertuples():
+        if r.Altitude > 0.0:  # one altitude's cases are enough
+            pressure.write(base, r.Case, np.vstack([cen, [[9.0, 9.0, 9.0]]]), np.append(r.Mach + r.AoA * cen[:, 0], 7.0))
+    faces = pressure.read_faces(base)
+    cp = rv.edge_pressures(base, conds, faces[0])
+    np.testing.assert_allclose(cp(4.0, 5.0, 0.0), 4.0 + 5.0 * cen[:, 0])
+    with pytest.raises(DriverError, match="no exported Cp at 2 of"):
+        rv.edge_pressures(base, conditions((2.0, 3.0), alphas=(0.0,), betas=(0.0,)).assign(Case=[2, 99]), faces[0])
+    with pytest.raises(DriverError, match="does not start with the Cp"):
+        rv.edge_pressures(base, conds, faces[0] + 1.0)
 
 
 # --- aero database

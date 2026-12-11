@@ -166,7 +166,7 @@ def test_exported_faces_carry_the_body_normals(results):
 
 def test_cp_files_only_when_exported(results):
     exported = {f.split(".ntvsp.")[0] for f in results["_files"] if ".ntvsp.cp." in f or ".ntvsp.cp_jump." in f}
-    assert exported == {"mesh_sphere_export", "se_diamond", "fake", "cp_fit_applied"}
+    assert exported == {"mesh_sphere_export", "mesh_plate_export", "se_diamond", "se_cone", "fake", "cp_fit_applied"}
 
 
 def _reads(results):

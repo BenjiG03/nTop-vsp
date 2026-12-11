@@ -93,7 +93,7 @@ def test_mesh_faces_lists_an_exported_mesh(tmp_path):
     write_stl(base + ".ntvsp.mesh.stl", tri)
     assert mesh_faces(base) == len(tris)
     assert open(base + ".ntvsp.mesh_part_names.txt").read() == "Mesh\n"
-    assert open(base + ".ntvsp.mesh_scope.txt").read() == "mesh\n"
-    assert np.loadtxt(base + ".ntvsp.mesh_parts.csv", ndmin=1).tolist() == [0] * len(tris)
+    assert open(base + ".ntvsp.mesh_scope.txt").read() == "mesh\n\n"
+    assert np.loadtxt(base + ".ntvsp.mesh_parts.csv", ndmin=2).tolist() == [[0, 0]] * len(tris)
     faces = np.loadtxt(base + ".ntvsp.mesh_faces.csv", delimiter=",", ndmin=2)
     assert np.allclose(faces[:, :3], xyz[tris].mean(axis=1), atol=1e-4)

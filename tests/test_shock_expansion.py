@@ -69,20 +69,31 @@ def test_detached_leading_edge_is_sonic_at_the_corner():
 
 
 @pytest.mark.parametrize("mach", [2.0, 5.0])
-def test_cone_cylinder_flare(mach):
-    """Cone (Taylor-Maccoll), Prandtl-Meyer around the shoulder, oblique shock at the flare; at the facets' own
-    inclination (a 48-sided pyramid's faces are 0.03 deg flatter than the cone)."""
+@pytest.mark.parametrize("corner_shock", se.CORNER_SHOCKS)
+def test_cone_cylinder_flare(mach, corner_shock):
+    """Cone (Taylor-Maccoll), Prandtl-Meyer around the shoulder, at the flare an oblique shock or the cone's of the
+    flare angle; at the facets' own inclination (a 48-sided pyramid's faces are 0.03 deg flatter than the cone)."""
     t = np.tan(CONE_ANGLE)
     g = body([(0.0, 0.0), (0.3, 0.3 * t), (0.6, 0.3 * t), (0.8, 0.5 * t)], [30, 20, 20], n_w=48)
-    c, _ = se.march(se.trace(g, [1.0, 0.0, 0.0]), mach)
+    c, _ = se.march(se.trace(g, [1.0, 0.0, 0.0]), mach, corner_shock=corner_shock)
     x, side = g.centroid[:, 0], np.abs(g.normal[:, 0]) < 0.99
     facet = np.arctan(t * np.cos(np.pi / 48))
     mc, pc = cone(mach, facet)
     my, py = expand(mc, pc, facet)
-    p_flare = py * oblique(my, facet)[1]
+    p_flare = py * (oblique(my, facet) if corner_shock == "oblique" else cone(my, facet))[1]
     np.testing.assert_allclose(c[side & (x < 0.3)], cp(pc, mach), atol=2e-4)
     np.testing.assert_allclose(c[side & (x > 0.3) & (x < 0.6)], cp(py, mach), atol=2e-4)
     np.testing.assert_allclose(c[side & (x > 0.6)], cp(p_flare, mach), atol=2e-4)
+
+
+@pytest.mark.parametrize("mach", [1.3, 2.0, 5.0, 12.0])
+@pytest.mark.parametrize("deg", [5.0, 15.0, 22.0])
+def test_conical_corner_is_taylor_maccoll(mach, deg):
+    """A conical corner from the freestream is the exact cone of half angle the turn (subsonic surfaces included)."""
+    g = 1.4
+    nu, lp0 = se._corner(se._pm(mach, g), np.log(se._p0(mach, g)), np.radians(deg), g, True, se.corner_cones(g))
+    got = (np.exp(lp0) * se._state(nu, g)[1] - 1.0) / (0.5 * g * mach * mach)
+    np.testing.assert_allclose(got, lm.cone_cp(np.radians(deg), mach), rtol=2e-3, atol=2e-4)
 
 
 def test_streamlines_on_a_cone_at_incidence():

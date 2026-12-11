@@ -23,6 +23,7 @@ import rocket as rk  # noqa: E402
 import build as nb  # noqa: E402
 
 sys.path.insert(0, rk.ROOT)
+from vsp_ntop import accounting as AC  # noqa: E402
 from vsp_ntop import run_database as db  # noqa: E402
 from vsp_ntop import run_vspaero as rv  # noqa: E402
 from vsp_ntop.flight import Flight  # noqa: E402
@@ -49,7 +50,7 @@ def carryover_term(flight, case="vspaero", model="model"):
     data = [[float(r[h]) if h in keep else 0.0 for h in header] for r in rows]
     sref, bref, cref, (xr, yr, zr) = flight.ref
     s = _S(sref=sref, bref=bref, cref=cref, xcg=xr, ycg=yr, zcg=zr)
-    fins = rv.read_carryover(f"{W}/{model}.vsp3")
+    fins = AC.read_carryover(f"{W}/{model}.vsp3")
     rv.carryover_accounting(header, data, f"{W}/{case}.lod", fins, s, lambda *_: None)
     import shutil
     shutil.copy(f"{W}/{case}.ntvsp.settings.txt", f"{W}/{case}_carry_only.ntvsp.settings.txt")
